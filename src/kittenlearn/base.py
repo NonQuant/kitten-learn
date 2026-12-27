@@ -123,6 +123,26 @@ class BaseEstimator:
         }
         return type(self)(**params)
 
+    def __sklearn_tags__(self) -> Any:
+        # Only scikit-learn calls this, so it is the only place that imports it.
+        from sklearn.utils import (
+            ClassifierTags,
+            RegressorTags,
+            Tags,
+            TargetTags,
+            TransformerTags,
+        )
+
+        kind = getattr(self, "_estimator_type", None)
+        transforms = isinstance(self, TransformerMixin)
+        return Tags(
+            estimator_type=kind,
+            target_tags=TargetTags(required=kind in ("classifier", "regressor")),
+            classifier_tags=ClassifierTags() if kind == "classifier" else None,
+            regressor_tags=RegressorTags() if kind == "regressor" else None,
+            transformer_tags=TransformerTags() if transforms else None,
+        )
+
     def _saved_state(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """Return the parameters and the other attributes, as ``save`` keeps them."""
         params = self.get_params(deep=False)
