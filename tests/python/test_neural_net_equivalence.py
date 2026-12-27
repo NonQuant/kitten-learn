@@ -19,7 +19,7 @@ def test_a_linear_net_agrees_with_logistic_regression(centers):
     )
     # weight_decay also penalises the bias, so the penalty is kept small.
     C = 1.0
-    logistic = LogisticRegression(C=C, learning_rate=1.0, max_iter=5000).fit(ds)
+    logistic = LogisticRegression(C=C, max_iter=5000).fit(ds)
     # The same penalty on two softmax outputs: LogisticRegression doubles it.
     penalty = (2 if centers == 2 else 1) / (C * len(ds.train))
     net = NeuralNet(

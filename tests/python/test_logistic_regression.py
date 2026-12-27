@@ -8,9 +8,8 @@ from kittenlearn.datasets import make_blobs
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.preprocessing import StandardScaler
 
-# At the default learning rate 1000 steps stop short of the optimum; a larger
-# step converges, so the parity tests compare optima.
-CONVERGED = {"learning_rate": 1.0, "max_iter": 5000}
+# Enough steps to reach the optimum, so the parity tests compare optima.
+CONVERGED = {"max_iter": 5000}
 
 
 def blobs(centers, seed=1):
@@ -58,6 +57,16 @@ def test_default_settings_agree_with_sklearn_predictions():
     )
 
 
+def test_default_settings_reach_the_sklearn_probabilities():
+    ds = blobs(3)
+    ours = LogisticRegression().fit(ds)
+    np.testing.assert_allclose(
+        ours.predict_proba(ds.test),
+        sklearn_model(ds).predict_proba(ds.test.X),
+        atol=2e-2,
+    )
+
+
 def test_string_labels_round_trip_through_fit_and_predict():
     rng = np.random.default_rng(2)
     X = rng.normal(size=(120, 2))
@@ -87,7 +96,7 @@ def test_smaller_C_shrinks_the_coefficients():
 @pytest.mark.parametrize("C", [1e-3, 1e-5])
 def test_a_strong_penalty_converges_to_the_sklearn_probabilities(C):
     ds = blobs(2)
-    ours = LogisticRegression(C=C, learning_rate=1.0).fit(ds)
+    ours = LogisticRegression(C=C).fit(ds)
     reference = sklearn_model(ds, C)
     np.testing.assert_allclose(
         ours.predict_proba(ds.test), reference.predict_proba(ds.test.X), atol=2e-2

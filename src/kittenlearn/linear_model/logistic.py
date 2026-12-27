@@ -21,7 +21,7 @@ class LogisticRegression(ClassifierMixin, Model):
     ----------
     C : float, default=1.0
         Inverse penalty strength; larger values penalise less.
-    learning_rate : float, default=0.1
+    learning_rate : float, default=1.0
     max_iter : int, default=1000
 
     Attributes
@@ -35,7 +35,7 @@ class LogisticRegression(ClassifierMixin, Model):
     """
 
     def __init__(
-        self, C: float = 1.0, learning_rate: float = 0.1, max_iter: int = 1000
+        self, C: float = 1.0, learning_rate: float = 1.0, max_iter: int = 1000
     ) -> None:
         self.C = C
         self.learning_rate = learning_rate
