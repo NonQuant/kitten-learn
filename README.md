@@ -85,7 +85,6 @@ Class and parameter names are the same. The differences:
 | `classification_report(y_test, model.predict(X_test))` | `model.evaluate(ds.test)` |
 | `joblib.dump(model, path)` | `model.save(path)`, `kl.load(path)`, no pickle |
 | `MLPClassifier(hidden_layer_sizes=(64, 32))` | `NeuralNet(nn.mlp(hidden=[64, 32]))` |
-| closed-form or L-BFGS solvers | gradient descent: scale the features; `learning_rate` and `max_iter` matter |
 
 ## Benchmarks
 
@@ -98,25 +97,25 @@ median of three runs.
 
 | model | data | metric | kitten-learn | reference | fit ms | ref fit ms | predict ms | ref predict ms |
 |---|---|---|---|---|---|---|---|---|
-| LogisticRegression | binary | accuracy | 0.9115 | 0.9115 | 1133.6 | 6.9 | 0.3 | 0.2 |
-| KNeighborsClassifier | binary | accuracy | 0.8055 | 0.8055 | 2.7 | 1.5 | 451.5 | 44.2 |
-| DecisionTreeClassifier | binary | accuracy | 0.7475 | 0.7455 | 113.8 | 106.2 | 0.3 | 0.4 |
-| LogisticRegression | multiclass | accuracy | 0.7855 | 0.7855 | 1812.6 | 19.4 | 0.4 | 0.3 |
-| KNeighborsClassifier | multiclass | accuracy | 0.7075 | 0.7075 | 2.5 | 1.2 | 449.8 | 44.1 |
-| DecisionTreeClassifier | multiclass | accuracy | 0.6155 | 0.6155 | 118.0 | 110.3 | 0.3 | 0.3 |
-| LinearRegression | regression | R² | 0.8366 | 0.8366 | 306.7 | 3.1 | 0.1 | 0.1 |
-| Ridge | regression | R² | 0.8366 | 0.8366 | 306.3 | 2.1 | 0.1 | 0.2 |
-| KNeighborsRegressor | regression | R² | 0.6670 | 0.6670 | 1.8 | 0.3 | 442.0 | 43.6 |
-| DecisionTreeRegressor | regression | R² | 0.6338 | 0.6336 | 110.7 | 80.7 | 0.3 | 0.3 |
-| KMeans | multiclass | inertia per row | 17.0760 | 17.0760 | 323.9 | 53.7 | 0.3 | 0.3 |
-| PCA (transform) | regression | variance kept | 0.2640 | 0.2640 | 3.5 | 1.3 | 0.3 | 0.2 |
-| NeuralNet vs PyTorch | binary | accuracy | 0.9155 | 0.9185 | 801.7 | 3850.5 | 2.4 | 0.8 |
-| NeuralNet vs PyTorch | multiclass | accuracy | 0.7725 | 0.7780 | 809.7 | 3869.2 | 2.4 | 0.8 |
+| LogisticRegression | binary | accuracy | 0.9115 | 0.9115 | 9.7 | 6.7 | 0.3 | 0.2 |
+| KNeighborsClassifier | binary | accuracy | 0.8055 | 0.8055 | 2.6 | 1.4 | 449.2 | 46.6 |
+| DecisionTreeClassifier | binary | accuracy | 0.7475 | 0.7455 | 113.5 | 105.7 | 0.3 | 0.3 |
+| LogisticRegression | multiclass | accuracy | 0.7855 | 0.7855 | 13.7 | 20.0 | 0.3 | 0.3 |
+| KNeighborsClassifier | multiclass | accuracy | 0.7075 | 0.7075 | 2.4 | 1.1 | 451.7 | 46.1 |
+| DecisionTreeClassifier | multiclass | accuracy | 0.6155 | 0.6155 | 117.5 | 109.9 | 0.3 | 0.3 |
+| LinearRegression | regression | R² | 0.8366 | 0.8366 | 3.4 | 2.7 | 0.1 | 0.1 |
+| Ridge | regression | R² | 0.8366 | 0.8366 | 2.6 | 1.9 | 0.2 | 0.1 |
+| KNeighborsRegressor | regression | R² | 0.6670 | 0.6670 | 1.7 | 0.3 | 452.9 | 45.5 |
+| DecisionTreeRegressor | regression | R² | 0.6338 | 0.6336 | 110.6 | 81.0 | 0.3 | 0.3 |
+| KMeans | multiclass | inertia per row | 17.0760 | 17.0760 | 325.4 | 52.0 | 0.3 | 0.3 |
+| PCA (transform) | regression | variance kept | 0.2640 | 0.2640 | 2.5 | 1.3 | 0.3 | 0.2 |
+| NeuralNet vs PyTorch | binary | accuracy | 0.9155 | 0.9185 | 806.9 | 3757.7 | 2.3 | 0.5 |
+| NeuralNet vs PyTorch | multiclass | accuracy | 0.7725 | 0.7780 | 806.9 | 3776.0 | 2.4 | 0.4 |
 
 - **Quality** matches scikit-learn to within 0.002 on every classical model. The
   network is within 0.006 of PyTorch, with different random weights and batches.
-- **Linear models are much slower to fit** (about 100 times or more). They run
-  1000 full-batch gradient steps where scikit-learn uses L-BFGS or a direct solve.
+- **Linear models** fit in about the same time as scikit-learn: regression is
+  solved directly and logistic regression uses L-BFGS.
 - **kNN prediction is about 10 times slower** than scikit-learn's brute force, and
   k-means fitting about 6 times slower.
 - **The network trains several times faster than PyTorch here**, on a small model

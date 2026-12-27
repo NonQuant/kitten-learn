@@ -4,7 +4,7 @@ from sklearn import linear_model as sk
 
 import kittenlearn as kl
 from kittenlearn.datasets import make_regression
-from kittenlearn.exceptions import DivergenceError, NotFittedError, TaskMismatchError
+from kittenlearn.exceptions import NotFittedError, TaskMismatchError
 from kittenlearn.linear_model import LinearRegression
 from kittenlearn.preprocessing import StandardScaler
 
@@ -50,29 +50,34 @@ def test_same_data_gives_identical_weights():
 
 def test_save_and_load_predicts_identically(tmp_path):
     ds = standardised()
-    model = LinearRegression(max_iter=200).fit(ds)
+    model = LinearRegression().fit(ds)
     model.save(tmp_path / "linear.kl")
     loaded = kl.load(tmp_path / "linear.kl")
     np.testing.assert_array_equal(loaded.predict(ds.test), model.predict(ds.test))
-    assert loaded.max_iter == 200
 
 
-def test_exploding_learning_rate_raises_divergence():
-    X = np.arange(40.0).reshape(20, 2) * 100
-    with pytest.raises(DivergenceError, match="lower learning_rate"):
-        LinearRegression(learning_rate=10.0).fit(X, X.sum(axis=1))
+def test_features_in_very_different_units_are_all_used():
+    rng = np.random.default_rng(5)
+    X = rng.normal(size=(200, 3)) * [1e5, 1.0, 1e-3] + [3e5, 0.0, 0.0]
+    weights = [2e-5, -1.0, 500.0]
+    y = X @ weights + rng.normal(scale=0.1, size=200)
+    model = LinearRegression().fit(X, y)
+    np.testing.assert_allclose(model.coef_, weights, rtol=0.05)
 
 
-@pytest.mark.parametrize(
-    ("params", "message"),
-    [
-        ({"learning_rate": 0}, "learning_rate must be a number > 0, got 0"),
-        ({"max_iter": 2.5}, "max_iter must be an integer > 0, got 2.5"),
-    ],
-)
-def test_invalid_parameters_are_named(params, message):
-    with pytest.raises(ValueError, match=message):
-        LinearRegression(**params).fit(np.eye(3), np.arange(3.0))
+def test_collinear_columns_share_the_weight():
+    column = np.random.default_rng(6).normal(size=(100, 1))
+    model = LinearRegression().fit(np.hstack([column, column]), 4 * column[:, 0])
+    np.testing.assert_allclose(model.coef_, [2, 2], rtol=1e-5)
+
+
+def test_one_hot_columns_do_not_blow_up_the_weights():
+    rng = np.random.default_rng(7)
+    group = rng.integers(3, size=300)
+    X = np.eye(3)[group]
+    X = (X - X.mean(axis=0)) / X.std(axis=0)
+    model = LinearRegression().fit(X, group + rng.normal(scale=0.1, size=300))
+    assert np.abs(model.coef_).max() < 2
 
 
 def test_coef_before_fit_raises_not_fitted():

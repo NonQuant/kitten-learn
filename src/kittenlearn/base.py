@@ -16,7 +16,6 @@ from kittenlearn.datasets import Dataset, Split
 from kittenlearn.exceptions import (
     DataError,
     DataLeakageError,
-    DivergenceError,
     FeatureMismatchError,
     NaNError,
     NaNNotSupportedError,
@@ -344,15 +343,7 @@ class Model(BaseEstimator):
 
     def _fit_core(self, *arrays: np.ndarray, **options: Any) -> None:
         core = self._make_core(**options)
-        try:
-            core.fit(*arrays)
-        except RuntimeError as error:
-            if "diverged" not in str(error):
-                raise
-            raise DivergenceError(
-                f"{type(self).__name__} diverged during training; lower "
-                "learning_rate or standardise the features with StandardScaler"
-            ) from error
+        core.fit(*arrays)
         self._core_model = core
 
     def _fitted_core(self) -> Any:

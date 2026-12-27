@@ -1,34 +1,148 @@
+#include <Eigen/Dense>
+#include <algorithm>
+#include <cmath>
+#include <deque>
 #include <kittenlearn/classical/logistic_regression.hpp>
-#include <kittenlearn/detail/gradient_descent.hpp>
 #include <kittenlearn/detail/validation.hpp>
-#include <kittenlearn/nn/sgd.hpp>
 #include <kittenlearn/ops.hpp>
+#include <limits>
+#include <vector>
 namespace kittenlearn::classical {
-template <class T>
-LinearRegression<T>::LinearRegression(T learning_rate, int iterations, T l2)
-    : rate_(learning_rate), iterations_(iterations), l2_(l2) {
-  detail::validate_descent(rate_, iterations_, l2_);
+namespace {
+using Matrix = Eigen::MatrixXd;
+using Vector = Eigen::VectorXd;
+
+void validate_l2(double l2) {
+  if (!std::isfinite(l2) || l2 < 0)
+    throw std::invalid_argument("l2 must be finite and non-negative");
+}
+
+// Minimum-norm least squares. Columns are brought to unit length first, so that
+// the rank threshold does not drop a feature only because its unit is small.
+Matrix least_squares(Matrix X, const Matrix &y, double epsilon) {
+  Vector scale = X.colwise().norm();
+  scale = (scale.array() > 0).select(scale, 1.0);
+  X.array().rowwise() /= scale.transpose().array();
+  Eigen::CompleteOrthogonalDecomposition<Matrix> decomposition;
+  decomposition.setThreshold(4 * epsilon);
+  Matrix coef = decomposition.compute(X).solve(y);
+  coef.array().colwise() /= scale.array();
+  return coef;
+}
+
+// Multinomial cross-entropy plus the L2 penalty. The parameters are the weights
+// column by column, one column per class, then one intercept per class.
+class SoftmaxLoss {
+public:
+  SoftmaxLoss(Matrix X, const Labels &y, int n_classes, double l2)
+      : X_(std::move(X)), y_(y), classes_(n_classes), l2_(l2) {}
+
+  Eigen::Index size() const { return (X_.cols() + 1) * classes_; }
+
+  double operator()(const Vector &parameters, Vector &gradient) const {
+    const auto features = X_.cols(), rows = X_.rows();
+    Eigen::Map<const Matrix> coef(parameters.data(), features, classes_);
+    Matrix p = X_ * coef;
+    p.rowwise() += parameters.tail(classes_).transpose();
+    const Vector highest = p.rowwise().maxCoeff();
+    p = (p.colwise() - highest).array().exp();
+    const Vector total = p.rowwise().sum();
+    p.array().colwise() /= total.array();
+    double loss = 0;
+    for (Eigen::Index i = 0; i < rows; ++i) {
+      loss -= std::log(std::max(p(i, y_(i)), 1e-300));
+      p(i, y_(i)) -= 1;
+    }
+    gradient.resize(size());
+    Eigen::Map<Matrix> coef_gradient(gradient.data(), features, classes_);
+    coef_gradient.noalias() = X_.transpose() * p;
+    coef_gradient = coef_gradient / static_cast<double>(rows) + l2_ * coef;
+    gradient.tail(classes_) =
+        p.colwise().sum().transpose() / static_cast<double>(rows);
+    return loss / static_cast<double>(rows) + l2_ / 2 * coef.squaredNorm();
+  }
+
+private:
+  Matrix X_;
+  Labels y_;
+  int classes_;
+  double l2_;
+};
+
+// L-BFGS with a backtracking line search, until no gradient entry exceeds tol.
+Vector minimize(const SoftmaxLoss &loss, int max_iter, double tol) {
+  constexpr std::size_t memory = 10;
+  Vector x = Vector::Zero(loss.size()), gradient, next, next_gradient;
+  double value = loss(x, gradient);
+  std::deque<std::pair<Vector, Vector>> history;
+  for (int i = 0; i < max_iter && gradient.cwiseAbs().maxCoeff() > tol; ++i) {
+    Vector direction = gradient;
+    std::vector<double> weights(history.size());
+    for (std::size_t k = history.size(); k-- > 0;) {
+      const auto &[s, d] = history[k];
+      weights[k] = s.dot(direction) / s.dot(d);
+      direction -= weights[k] * d;
+    }
+    if (!history.empty()) {
+      const auto &[s, d] = history.back();
+      direction *= s.dot(d) / d.squaredNorm();
+    }
+    for (std::size_t k = 0; k < history.size(); ++k) {
+      const auto &[s, d] = history[k];
+      direction += (weights[k] - d.dot(direction) / s.dot(d)) * s;
+    }
+    const double slope = gradient.dot(direction);
+    double step = history.empty() ? std::min(1.0, 1.0 / gradient.norm()) : 1.0;
+    double next_value;
+    while (true) {
+      next = x - step * direction;
+      next_value = loss(next, next_gradient);
+      if (next_value <= value - 1e-4 * step * slope)
+        break;
+      step /= 2;
+      // The loss cannot be lowered any further at this precision.
+      if (step < 1e-12)
+        return x;
+    }
+    Vector s = next - x, d = next_gradient - gradient;
+    if (s.dot(d) > std::numeric_limits<double>::min()) {
+      history.emplace_back(std::move(s), std::move(d));
+      if (history.size() > memory)
+        history.pop_front();
+    }
+    x.swap(next);
+    gradient.swap(next_gradient);
+    value = next_value;
+  }
+  return x;
+}
+} // namespace
+
+template <class T> LinearRegression<T>::LinearRegression(T l2) : l2_(l2) {
+  validate_l2(l2_);
 }
 template <class T>
 LinearRegression<T> &LinearRegression<T>::fit(Input X, Input y) {
   detail::validate_supervised(X, y);
-  Tensor<T> input(X), target(y),
-      coef(Shape{static_cast<std::size_t>(X.cols()),
-                 static_cast<std::size_t>(y.cols())},
-           true),
-      bias(Shape{1, static_cast<std::size_t>(y.cols())}, true);
-  nn::SGD<T> weights({coef}, rate_, T(0), l2_), intercept({bias}, rate_);
-  for (int i = 0; i < iterations_; ++i) {
-    weights.zero_grad();
-    intercept.zero_grad();
-    mse_loss(matmul(input, coef) + bias, target).backward();
-    weights.step();
-    intercept.step();
-    if (!coef.all_finite() || !bias.all_finite())
-      throw std::runtime_error(
-          "gradient descent diverged; reduce learning_rate");
+  // Centring takes the intercept, which is not penalised, out of the system.
+  Matrix features = X.template cast<double>();
+  Matrix targets = y.template cast<double>();
+  const Eigen::RowVectorXd feature_mean = features.colwise().mean();
+  const Eigen::RowVectorXd target_mean = targets.colwise().mean();
+  features.rowwise() -= feature_mean;
+  targets.rowwise() -= target_mean;
+  Matrix coef;
+  if (l2_ > 0) {
+    Matrix system = features.transpose() * features;
+    system.diagonal().array() +=
+        static_cast<double>(y.size()) * static_cast<double>(l2_) / 2;
+    coef = system.ldlt().solve(features.transpose() * targets);
+  } else {
+    coef = least_squares(std::move(features), targets,
+                         std::numeric_limits<T>::epsilon());
   }
-  set_state({coef.eigen(), bias.eigen()});
+  const Matrix intercept = target_mean - feature_mean * coef;
+  set_state({coef.template cast<T>(), intercept.template cast<T>()});
   return *this;
 }
 template <class T> MatRM<T> LinearRegression<T>::predict(Input X) const {
@@ -51,9 +165,11 @@ template <class T> void LinearRegression<T>::set_state(State s) {
 }
 
 template <class T>
-LogisticRegression<T>::LogisticRegression(T learning_rate, int iterations, T l2)
-    : rate_(learning_rate), iterations_(iterations), l2_(l2) {
-  detail::validate_descent(rate_, iterations_, l2_);
+LogisticRegression<T>::LogisticRegression(int max_iter, T tol, T l2)
+    : max_iter_(max_iter), tol_(tol), l2_(l2) {
+  if (max_iter_ <= 0 || !std::isfinite(tol_) || tol_ <= 0)
+    throw std::invalid_argument("max_iter and tol must be positive");
+  validate_l2(l2_);
 }
 template <class T>
 LogisticRegression<T> &
@@ -64,29 +180,12 @@ LogisticRegression<T>::fit(Input X, const Eigen::Ref<const Labels> &y,
   if (n_classes < 2)
     throw std::invalid_argument(
         "LogisticRegression requires at least two classes");
-  Tensor<T> input(X),
-      coef(Shape{static_cast<std::size_t>(X.cols()),
-                 static_cast<std::size_t>(n_classes)},
-           true),
-      bias(Shape{1, static_cast<std::size_t>(n_classes)}, true);
-  nn::SGD<T> weights({coef}, rate_), intercept({bias}, rate_);
-  // The penalty is applied implicitly, which stays stable however large l2 is
-  // and has the same minimiser as adding l2 * coef to the gradient.
-  const T shrink = T(1) / (T(1) + rate_ * l2_);
-  Tensor<T> targets(
-      kernels::Cpu<T>::class_targets(y, static_cast<std::size_t>(n_classes)));
-  for (int i = 0; i < iterations_; ++i) {
-    weights.zero_grad();
-    intercept.zero_grad();
-    cross_entropy(matmul(input, coef) + bias, targets).backward();
-    weights.step();
-    coef.eigen() *= shrink;
-    intercept.step();
-    if (!coef.all_finite() || !bias.all_finite())
-      throw std::runtime_error(
-          "gradient descent diverged; reduce learning_rate");
-  }
-  set_state({coef.eigen(), bias.eigen(), n_classes});
+  const SoftmaxLoss loss(X.template cast<double>(), y, n_classes, l2_);
+  const Vector parameters = minimize(loss, max_iter_, tol_);
+  Eigen::Map<const Matrix> coef(parameters.data(), X.cols(), n_classes);
+  set_state({coef.template cast<T>(),
+             parameters.tail(n_classes).transpose().template cast<T>(),
+             n_classes});
   return *this;
 }
 template <class T>

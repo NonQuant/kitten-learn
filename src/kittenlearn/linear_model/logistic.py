@@ -8,21 +8,22 @@ from kittenlearn.utils.validation import check_number
 
 
 class LogisticRegression(ClassifierMixin, Model):
-    """Multinomial logistic regression fitted by gradient descent.
+    """Multinomial logistic regression fitted with L-BFGS.
 
     Two classes are the special case of a softmax over two outputs. The loss
     is the mean cross-entropy plus an L2 penalty on the weights with strength
     ``1 / (C * n_samples)``: scikit-learn's objective divided by
     ``C * n_samples``, so both have the same minimiser. The intercept is not
-    penalised. Standardise the features so that gradient descent converges;
-    raise ``learning_rate`` or ``max_iter`` if the fit stops short.
+    penalised, as in scikit-learn.
 
     Parameters
     ----------
     C : float, default=1.0
         Inverse penalty strength; larger values penalise less.
-    learning_rate : float, default=1.0
     max_iter : int, default=1000
+        Most L-BFGS iterations to run.
+    tol : float, default=1e-4
+        Stop once no entry of the gradient is larger.
 
     Attributes
     ----------
@@ -34,21 +35,13 @@ class LogisticRegression(ClassifierMixin, Model):
     feature_names_in_ : ndarray of str
     """
 
-    def __init__(
-        self, C: float = 1.0, learning_rate: float = 1.0, max_iter: int = 1000
-    ) -> None:
+    def __init__(self, C: float = 1.0, max_iter: int = 1000, tol: float = 1e-4) -> None:
         self.C = C
-        self.learning_rate = learning_rate
         self.max_iter = max_iter
+        self.tol = tol
 
     def fit(self, X: Any, y: Any = None) -> Self:
-        """Fit on the training split of a Dataset, or on ``(X, y)``.
-
-        Raises
-        ------
-        DivergenceError
-            If the weights become infinite; lower ``learning_rate``.
-        """
+        """Fit on the training split of a Dataset, or on ``(X, y)``."""
         check_number("C", self.C, positive=True)
         data = self._fit_input(X, y)
         # The core adds l2 / 2 * ||coef||^2 to the mean cross-entropy. With two
@@ -88,9 +81,9 @@ class LogisticRegression(ClassifierMixin, Model):
         return _sklearn_layout(self._core_state()["intercept"].T)[:, 0]
 
     def _make_core(self, l2: float = 0.0) -> Any:
-        check_number("learning_rate", self.learning_rate, positive=True)
         check_number("max_iter", self.max_iter, integer=True, positive=True)
-        return _core.LogisticRegression(self.learning_rate, self.max_iter, l2)
+        check_number("tol", self.tol, positive=True)
+        return _core.LogisticRegression(self.max_iter, self.tol, l2)
 
 
 def _sklearn_layout(per_class: np.ndarray) -> np.ndarray:
