@@ -1,5 +1,23 @@
 """Errors and warnings raised by kitten-learn."""
 
+__all__ = [
+    "DataError",
+    "DataLeakageError",
+    "DivergenceError",
+    "DuplicateRowsWarning",
+    "FeatureMismatchError",
+    "FormatVersionError",
+    "KittenLearnError",
+    "KittenLearnWarning",
+    "NaNError",
+    "NaNNotSupportedError",
+    "NotFittedError",
+    "RepeatedTestEvaluationWarning",
+    "ShapeError",
+    "SplitError",
+    "TaskMismatchError",
+]
+
 
 class KittenLearnError(Exception):
     """Base class of every kitten-learn error."""
