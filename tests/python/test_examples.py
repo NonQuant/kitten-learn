@@ -31,3 +31,13 @@ def test_example_runs_and_stays_short(script):
     runpy.run_path(str(script))
     if script.name != "showcase.py":
         assert len(script.read_text().splitlines()) < 60
+
+
+def test_readme_quickstart_runs_as_written():
+    root = EXAMPLES.parent
+    readme = (root / "README.md").read_text()
+    quickstart = readme.split("## Quickstart")[1].split("```python\n")[1]
+    code = quickstart.split("```")[0]
+    path = "examples/data/heart.csv"
+    assert path in code
+    exec(code.replace(path, str(root / path)), {})
