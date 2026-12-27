@@ -69,7 +69,10 @@ LogisticRegression<T>::fit(Input X, const Eigen::Ref<const Labels> &y,
                  static_cast<std::size_t>(n_classes)},
            true),
       bias(Shape{1, static_cast<std::size_t>(n_classes)}, true);
-  nn::SGD<T> weights({coef}, rate_, T(0), l2_), intercept({bias}, rate_);
+  nn::SGD<T> weights({coef}, rate_), intercept({bias}, rate_);
+  // The penalty is applied implicitly, which stays stable however large l2 is
+  // and has the same minimiser as adding l2 * coef to the gradient.
+  const T shrink = T(1) / (T(1) + rate_ * l2_);
   Tensor<T> targets(
       kernels::Cpu<T>::class_targets(y, static_cast<std::size_t>(n_classes)));
   for (int i = 0; i < iterations_; ++i) {
@@ -77,6 +80,7 @@ LogisticRegression<T>::fit(Input X, const Eigen::Ref<const Labels> &y,
     intercept.zero_grad();
     cross_entropy(matmul(input, coef) + bias, targets).backward();
     weights.step();
+    coef.eigen() *= shrink;
     intercept.step();
     if (!coef.all_finite() || !bias.all_finite())
       throw std::runtime_error(

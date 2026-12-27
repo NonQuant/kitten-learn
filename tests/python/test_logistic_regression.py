@@ -84,6 +84,16 @@ def test_smaller_C_shrinks_the_coefficients():
     assert norms[0] > norms[1] > norms[2]
 
 
+@pytest.mark.parametrize("C", [1e-3, 1e-5])
+def test_a_strong_penalty_converges_to_the_sklearn_probabilities(C):
+    ds = blobs(2)
+    ours = LogisticRegression(C=C, learning_rate=1.0).fit(ds)
+    reference = sklearn_model(ds, C)
+    np.testing.assert_allclose(
+        ours.predict_proba(ds.test), reference.predict_proba(ds.test.X), atol=2e-2
+    )
+
+
 def test_non_positive_C_is_refused():
     with pytest.raises(ValueError, match="C must be a number > 0, got 0"):
         LogisticRegression(C=0).fit(np.eye(4), [0, 1, 0, 1])
