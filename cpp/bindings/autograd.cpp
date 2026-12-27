@@ -35,7 +35,8 @@ void bind_autograd(nb::module_ &m, nb::class_<FloatTensor> &tensor) {
       .def("backward", [](const FloatTensor &self) { self.backward(); })
       .def("zero_grad", [](const FloatTensor &self) { self.zero_grad(); })
       .def("detach", &FloatTensor::detach);
-  nb::class_<NoGrad>(m, "no_grad")
+  nb::class_<NoGrad>(
+      m, "no_grad", "Context manager inside which operations are not recorded.")
       .def(nb::init<>())
       .def("__enter__", &NoGrad::enter)
       .def("__exit__", [](NoGrad &self, const nb::args &) { self.exit(); });

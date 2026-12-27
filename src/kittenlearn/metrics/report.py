@@ -14,6 +14,13 @@ class Report:
     rows : mapping of str to mapping of str to float
         Row name, usually the model, to its metric values. Every row must
         have the same metrics.
+
+    Attributes
+    ----------
+    metrics : tuple of str
+        Column names.
+    rows : tuple of str
+        Row names.
     """
 
     def __init__(self, rows: Mapping[str, Mapping[str, float]]) -> None:

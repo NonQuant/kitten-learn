@@ -8,6 +8,11 @@ class History(Mapping[str, list[float]]):
     ----------
     values : mapping of str to sequence of float, default=None
         Values to start from.
+
+    Attributes
+    ----------
+    epochs : int
+        Epochs recorded.
     """
 
     def __init__(self, values: Mapping[str, Sequence[float]] | None = None) -> None:

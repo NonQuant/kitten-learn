@@ -88,15 +88,21 @@ class Sequential(Module):
 
 
 class ReLU(Module):
+    """``max(x, 0)``, element by element."""
+
     def forward(self, x: Tensor) -> Tensor:
         return functional.relu(x)
 
 
 class Sigmoid(Module):
+    """``1 / (1 + exp(-x))``, element by element."""
+
     def forward(self, x: Tensor) -> Tensor:
         return functional.sigmoid(x)
 
 
 class Tanh(Module):
+    """The hyperbolic tangent, element by element."""
+
     def forward(self, x: Tensor) -> Tensor:
         return functional.tanh(x)
