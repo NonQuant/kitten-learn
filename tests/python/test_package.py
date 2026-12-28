@@ -1,5 +1,6 @@
 import re
 from importlib.metadata import version
+from pathlib import Path
 
 import kittenlearn
 
@@ -17,3 +18,11 @@ def test_star_import_does_not_leak_the_extension_module():
     namespace = {}
     exec("from kittenlearn import *", namespace)
     assert "_core" not in namespace
+
+
+def test_readme_links_work_outside_the_repository():
+    # PyPI shows the README, where a relative link leads nowhere.
+    readme = (Path(__file__).parents[2] / "README.md").read_text()
+    targets = re.findall(r"\]\(([^)]+)\)", readme)
+    assert targets
+    assert all(target.startswith(("https://", "#")) for target in targets)
