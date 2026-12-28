@@ -19,16 +19,15 @@ Linux and macOS are supported; Windows is planned after v0.1.
 
 ## Quickstart
 
-Run this from the repository root:
-
 ```python
 import kittenlearn as kl
 from kittenlearn import nn
+from kittenlearn.datasets import load_heart
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.neural_network import EarlyStopping, NeuralNet
 from kittenlearn.preprocessing import OneHotEncoder, SimpleImputer, StandardScaler
 
-ds = kl.Dataset.from_csv("examples/data/heart.csv", target="disease")
+ds = load_heart()  # or kl.Dataset.from_csv(path, target=...), with pandas
 ds = ds.split(test=0.2, val=0.1, seed=42).preprocess(
     SimpleImputer(strategy="median"), OneHotEncoder(), StandardScaler()
 )
@@ -44,7 +43,7 @@ print(kl.load("heart.kl").predict(ds.test[:3]))
 ```
 
 More scripts, one per model family and one with a hand-written training loop,
-are in [examples/](examples). The CSV there is synthetic.
+are in [examples/](examples). The heart data is synthetic.
 
 ## The dataset comes first
 

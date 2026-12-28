@@ -6,7 +6,6 @@ import pytest
 
 import kittenlearn as kl
 
-pytest.importorskip("pandas")
 EXAMPLES = Path(__file__).parents[2] / "examples"
 
 
@@ -34,10 +33,6 @@ def test_example_runs_and_stays_short(script):
 
 
 def test_readme_quickstart_runs_as_written():
-    root = EXAMPLES.parent
-    readme = (root / "README.md").read_text()
+    readme = (EXAMPLES.parent / "README.md").read_text()
     quickstart = readme.split("## Quickstart")[1].split("```python\n")[1]
-    code = quickstart.split("```")[0]
-    path = "examples/data/heart.csv"
-    assert path in code
-    exec(code.replace(path, str(root / path)), {})
+    exec(quickstart.split("```")[0], {})

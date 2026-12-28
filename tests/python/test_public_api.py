@@ -7,7 +7,7 @@ PUBLIC = {
     ),
     "kittenlearn.cluster": "KMeans",
     "kittenlearn.datasets": (
-        "Dataset Split make_blobs make_moons make_regression make_xor"
+        "Dataset Split load_heart make_blobs make_moons make_regression make_xor"
     ),
     "kittenlearn.decomposition": "PCA",
     "kittenlearn.exceptions": (
