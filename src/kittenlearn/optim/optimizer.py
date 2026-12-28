@@ -8,7 +8,17 @@ from kittenlearn.utils.validation import check_number
 
 
 class Optimizer:
-    """Base class of the optimizers, which update parameters in place."""
+    """Base class of the optimizers, which update parameters in place.
+
+    Parameters
+    ----------
+    params : iterable of Tensor
+        Usually ``module.parameters()``.
+    lr : float
+        Step size.
+    weight_decay : float
+        L2 penalty added to every gradient.
+    """
 
     def __init__(
         self, params: Iterable[Tensor], lr: float, weight_decay: float
@@ -40,6 +50,7 @@ class Optimizer:
         }
 
     def zero_grad(self) -> None:
+        """Clear the gradients of every parameter."""
         for param in self.params:
             param.zero_grad()
 

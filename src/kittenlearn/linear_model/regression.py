@@ -8,18 +8,10 @@ from kittenlearn.utils.validation import check_number
 
 
 class LinearRegression(RegressorMixin, Model):
-    """Least-squares linear regression fitted by gradient descent.
+    """Least-squares linear regression, solved directly.
 
-    Unlike scikit-learn's closed-form solver, the result depends on
-    ``learning_rate`` and ``max_iter``; standardise the features (for example
-    with ``StandardScaler``) so that the default settings converge.
-
-    Parameters
-    ----------
-    learning_rate : float, default=0.1
-        Step size of full-batch gradient descent on the mean squared error.
-    max_iter : int, default=1000
-        Number of gradient steps.
+    Features do not need to be standardised. When columns are collinear, the
+    smallest of the equally good solutions is returned.
 
     Attributes
     ----------
@@ -29,18 +21,8 @@ class LinearRegression(RegressorMixin, Model):
     feature_names_in_ : ndarray of str
     """
 
-    def __init__(self, learning_rate: float = 0.1, max_iter: int = 1000) -> None:
-        self.learning_rate = learning_rate
-        self.max_iter = max_iter
-
     def fit(self, X: Any, y: Any = None) -> Self:
-        """Fit on the training split of a Dataset, or on ``(X, y)``.
-
-        Raises
-        ------
-        DivergenceError
-            If the weights become infinite; lower ``learning_rate``.
-        """
+        """Fit on the training split of a Dataset, or on ``(X, y)``."""
         data = self._fit_input(X, y)
         self._fit_core(data.X, data.y.reshape(-1, 1))
         return self
@@ -63,9 +45,7 @@ class LinearRegression(RegressorMixin, Model):
         return float(self._core_state()["intercept"][0, 0])
 
     def _make_core(self, l2: float = 0.0) -> Any:
-        check_number("learning_rate", self.learning_rate, positive=True)
-        check_number("max_iter", self.max_iter, integer=True, positive=True)
-        return _core.LinearRegression(self.learning_rate, self.max_iter, l2)
+        return _core.LinearRegression(l2)
 
 
 class Ridge(LinearRegression):
@@ -74,14 +54,12 @@ class Ridge(LinearRegression):
     The objective is the mean squared error plus ``alpha / n_samples`` times
     the squared norm of ``coef_``. It is scikit-learn's objective divided by
     ``n_samples``, so both have the same minimiser. The intercept is not
-    penalised. Fitted by gradient descent, as ``LinearRegression``.
+    penalised. Solved directly, as ``LinearRegression``.
 
     Parameters
     ----------
     alpha : float, default=1.0
         Penalty strength; 0 gives ``LinearRegression``.
-    learning_rate : float, default=0.1
-    max_iter : int, default=1000
 
     Attributes
     ----------
@@ -91,21 +69,11 @@ class Ridge(LinearRegression):
     feature_names_in_ : ndarray of str
     """
 
-    def __init__(
-        self, alpha: float = 1.0, learning_rate: float = 0.1, max_iter: int = 1000
-    ) -> None:
+    def __init__(self, alpha: float = 1.0) -> None:
         self.alpha = alpha
-        self.learning_rate = learning_rate
-        self.max_iter = max_iter
 
     def fit(self, X: Any, y: Any = None) -> Self:
-        """Fit on the training split of a Dataset, or on ``(X, y)``.
-
-        Raises
-        ------
-        DivergenceError
-            If the weights become infinite; lower ``learning_rate``.
-        """
+        """Fit on the training split of a Dataset, or on ``(X, y)``."""
         check_number("alpha", self.alpha, minimum=0)
         data = self._fit_input(X, y)
         # The core adds l2 / 2 * ||coef||^2 to the loss.

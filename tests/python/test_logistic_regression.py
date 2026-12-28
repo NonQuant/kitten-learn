@@ -8,9 +8,8 @@ from kittenlearn.datasets import make_blobs
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.preprocessing import StandardScaler
 
-# At the default learning rate 1000 steps stop short of the optimum; a larger
-# step converges, so the parity tests compare optima.
-CONVERGED = {"learning_rate": 1.0, "max_iter": 5000}
+# A tight tolerance, so the parity tests compare optima.
+CONVERGED = {"tol": 1e-8}
 
 
 def blobs(centers, seed=1):
@@ -58,6 +57,16 @@ def test_default_settings_agree_with_sklearn_predictions():
     )
 
 
+def test_default_settings_reach_the_sklearn_probabilities():
+    ds = blobs(3)
+    ours = LogisticRegression().fit(ds)
+    np.testing.assert_allclose(
+        ours.predict_proba(ds.test),
+        sklearn_model(ds).predict_proba(ds.test.X),
+        atol=2e-2,
+    )
+
+
 def test_string_labels_round_trip_through_fit_and_predict():
     rng = np.random.default_rng(2)
     X = rng.normal(size=(120, 2))
@@ -82,6 +91,43 @@ def test_smaller_C_shrinks_the_coefficients():
         np.linalg.norm(LogisticRegression(C=c).fit(ds).coef_) for c in (10, 1, 0.1)
     ]
     assert norms[0] > norms[1] > norms[2]
+
+
+@pytest.mark.parametrize("C", [1e-3, 1e-5])
+def test_a_strong_penalty_converges_to_the_sklearn_probabilities(C):
+    ds = blobs(2)
+    ours = LogisticRegression(C=C).fit(ds)
+    reference = sklearn_model(ds, C)
+    np.testing.assert_allclose(
+        ours.predict_proba(ds.test), reference.predict_proba(ds.test.X), atol=2e-2
+    )
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ({"max_iter": 2.5}, "max_iter must be an integer > 0, got 2.5"),
+        ({"tol": 0}, "tol must be a number > 0, got 0"),
+    ],
+)
+def test_invalid_solver_settings_are_named(params, message):
+    with pytest.raises(ValueError, match=message):
+        LogisticRegression(**params).fit(np.eye(4), [0, 1, 0, 1])
+
+
+def test_unscaled_features_still_reach_the_sklearn_probabilities():
+    rng = np.random.default_rng(8)
+    X = rng.normal(size=(300, 2)) * [100.0, 0.1] + [500.0, 0.0]
+    y = (X[:, 0] - 500) / 100 + X[:, 1] / 0.1 + rng.normal(size=300) > 0
+    ours = LogisticRegression(C=1e6).fit(X, y)
+    reference = sk.LogisticRegression(max_iter=10_000, tol=1e-8)
+    reference.set_params(
+        **({"alpha": 1e-6} if "alpha" in reference.get_params() else {"C": 1e6})
+    )
+    reference.fit(X, y)
+    np.testing.assert_allclose(
+        ours.predict_proba(X), reference.predict_proba(X), atol=2e-2
+    )
 
 
 def test_non_positive_C_is_refused():

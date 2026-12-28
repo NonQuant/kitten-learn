@@ -8,8 +8,10 @@ public:
     MatRM<T> coef, intercept;
     int n_classes = 0;
   };
-  // l2 adds l2 / 2 * ||coef||^2 to the loss; the intercept is not penalised.
-  explicit LogisticRegression(T learning_rate = T(0.1), int iterations = 1000,
+  // Fitted with L-BFGS until no gradient entry exceeds tol. l2 adds
+  // l2 / 2 * ||coef||^2 to the mean cross-entropy; the intercept is not
+  // penalised.
+  explicit LogisticRegression(int max_iter = 1000, T tol = T(1e-4),
                               T l2 = T(0));
   LogisticRegression &fit(Input X, const Eigen::Ref<const Labels> &y,
                           int n_classes);
@@ -20,8 +22,8 @@ public:
   void set_state(State s);
 
 private:
-  T rate_;
-  int iterations_;
+  int max_iter_;
+  T tol_;
   T l2_;
   std::optional<State> state_;
 };

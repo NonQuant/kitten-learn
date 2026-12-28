@@ -131,17 +131,6 @@ nb::class_<Model> bind_tree(nb::module_ &m, const char *name) {
   bind_state(model, &to_dict, &from_dict);
   return model;
 }
-template <class Model>
-nb::class_<Model> bind_linear(nb::module_ &m, const char *name,
-                              float learning_rate) {
-  nb::class_<Model> model(m, name);
-  model.def(nb::init<float, int, float>(),
-            nb::arg("learning_rate") = learning_rate,
-            nb::arg("iterations") = 1000, nb::arg("l2") = 0.0F);
-  model.attr("supports_nan") = false;
-  bind_state(model, &to_dict, &from_dict);
-  return model;
-}
 template <class Model> void bind_classifier_methods(nb::class_<Model> &model) {
   model
       .def(
@@ -178,10 +167,16 @@ void bind_supervised(nb::module_ &m) {
   bind_classifier_methods(tree_classifier);
   auto tree_regressor = bind_tree<TreeRegressor>(m, "DecisionTreeRegressor");
   bind_regressor_methods(tree_regressor);
-  auto linear = bind_linear<LinearRegression>(m, "LinearRegression", 0.01F);
+  nb::class_<LinearRegression> linear(m, "LinearRegression");
+  linear.def(nb::init<float>(), nb::arg("l2") = 0.0F);
+  linear.attr("supports_nan") = false;
+  bind_state(linear, &to_dict, &from_dict);
   bind_regressor_methods(linear);
-  auto logistic =
-      bind_linear<LogisticRegression>(m, "LogisticRegression", 0.1F);
+  nb::class_<LogisticRegression> logistic(m, "LogisticRegression");
+  logistic.def(nb::init<int, float, float>(), nb::arg("max_iter") = 1000,
+               nb::arg("tol") = 1e-4F, nb::arg("l2") = 0.0F);
+  logistic.attr("supports_nan") = false;
+  bind_state(logistic, &to_dict, &from_dict);
   bind_classifier_methods(logistic);
 }
 } // namespace kittenlearn::bindings

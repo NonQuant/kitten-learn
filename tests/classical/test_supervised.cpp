@@ -50,7 +50,7 @@ TEST_CASE("Fitted supervised state round trips without retraining", "[state]") {
   y << -3, -1, 3, 5;
   Labels labels(4);
   labels << 0, 0, 1, 1;
-  classical::LinearRegression<double> linear(0.1, 200), linear_copy;
+  classical::LinearRegression<double> linear, linear_copy;
   linear.fit(X, y);
   linear_copy.set_state(linear.state());
   REQUIRE(linear_copy.predict(X) == linear.predict(X));
@@ -88,7 +88,7 @@ TEST_CASE("Float32 models accept row major zero copy maps",
   y << 0, 0, 1, 1;
   MatRM<float> target(4, 1);
   target << -3, -1, 3, 5;
-  classical::LinearRegression<> linear(0.1f, 300);
+  classical::LinearRegression<> linear;
   REQUIRE(linear.fit(X, target).predict(X).isApprox(target, 1e-4f));
   classical::LogisticRegression<> logistic;
   REQUIRE(logistic.fit(X, y, 2).predict(X) == y);
@@ -146,7 +146,7 @@ TEST_CASE("L2 penalty matches the ridge closed form and shrinks weights",
   X << -2, 1, -1, -1, 0, 0.5, 1, -0.5, 2, 0;
   y << -3, -2, 0.5, 2, 3.5;
   const double l2 = 0.4;
-  classical::LinearRegression<double> ridge(0.1, 5000, l2);
+  classical::LinearRegression<double> ridge(l2);
   ridge.fit(X, y);
   // The columns of X are centred, so the intercept is the mean of y and the
   // weights solve (X'X + n * l2 / 2 * I) w = X'y.
@@ -157,7 +157,7 @@ TEST_CASE("L2 penalty matches the ridge closed form and shrinks weights",
   REQUIRE(ridge.state().coef.isApprox(expected, 1e-6));
   REQUIRE(ridge.state().intercept(0, 0) == Catch::Approx(y.mean()));
 
-  classical::LinearRegression<double> plain(0.1, 5000, 0);
+  classical::LinearRegression<double> plain;
   plain.fit(X, y);
   MatRM<double> least_squares =
       (X.transpose() * X).ldlt().solve(X.transpose() * y);
@@ -172,18 +172,20 @@ TEST_CASE("A larger L2 penalty shrinks logistic regression weights",
   y << 0, 0, 1, 0, 1, 1;
   double previous = std::numeric_limits<double>::infinity();
   for (double l2 : {0.0, 0.1, 1.0}) {
-    classical::LogisticRegression<double> model(0.1, 2000, l2);
+    classical::LogisticRegression<double> model(2000, 1e-8, l2);
     const double norm = model.fit(X, y, 2).state().coef.norm();
     REQUIRE(norm < previous);
     previous = norm;
   }
-  classical::LogisticRegression<double> unpenalised(0.1, 2000, 0),
-      fallback(0.1, 2000);
+  classical::LogisticRegression<double> unpenalised(2000, 1e-4, 0),
+      fallback(2000);
   REQUIRE(unpenalised.fit(X, y, 2).predict_proba(X) ==
           fallback.fit(X, y, 2).predict_proba(X));
-  REQUIRE_THROWS_AS(classical::LogisticRegression<double>(0.1, 10, -1),
+  REQUIRE_THROWS_AS(classical::LogisticRegression<double>(10, 1e-4, -1),
                     std::invalid_argument);
-  REQUIRE_THROWS_AS(classical::LinearRegression<double>(0.1, 10, NAN),
+  REQUIRE_THROWS_AS(classical::LogisticRegression<double>(10, 0),
+                    std::invalid_argument);
+  REQUIRE_THROWS_AS(classical::LinearRegression<double>(NAN),
                     std::invalid_argument);
 }
 TEST_CASE("Trees skip missing values when scoring and route them by size",

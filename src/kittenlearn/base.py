@@ -16,7 +16,6 @@ from kittenlearn.datasets import Dataset, Split
 from kittenlearn.exceptions import (
     DataError,
     DataLeakageError,
-    DivergenceError,
     FeatureMismatchError,
     NaNError,
     NaNNotSupportedError,
@@ -122,6 +121,26 @@ class BaseEstimator:
             for name, value in self.get_params(deep=False).items()
         }
         return type(self)(**params)
+
+    def __sklearn_tags__(self) -> Any:
+        # Only scikit-learn calls this, so it is the only place that imports it.
+        from sklearn.utils import (
+            ClassifierTags,
+            RegressorTags,
+            Tags,
+            TargetTags,
+            TransformerTags,
+        )
+
+        kind = getattr(self, "_estimator_type", None)
+        transforms = isinstance(self, TransformerMixin)
+        return Tags(
+            estimator_type=kind,
+            target_tags=TargetTags(required=kind in ("classifier", "regressor")),
+            classifier_tags=ClassifierTags() if kind == "classifier" else None,
+            regressor_tags=RegressorTags() if kind == "regressor" else None,
+            transformer_tags=TransformerTags() if transforms else None,
+        )
 
     def _saved_state(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """Return the parameters and the other attributes, as ``save`` keeps them."""
@@ -324,15 +343,7 @@ class Model(BaseEstimator):
 
     def _fit_core(self, *arrays: np.ndarray, **options: Any) -> None:
         core = self._make_core(**options)
-        try:
-            core.fit(*arrays)
-        except RuntimeError as error:
-            if "diverged" not in str(error):
-                raise
-            raise DivergenceError(
-                f"{type(self).__name__} diverged during training; lower "
-                "learning_rate or standardise the features with StandardScaler"
-            ) from error
+        core.fit(*arrays)
         self._core_model = core
 
     def _fitted_core(self) -> Any:

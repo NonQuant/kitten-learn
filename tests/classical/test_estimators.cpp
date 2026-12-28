@@ -19,14 +19,13 @@ TEST_CASE("Decision tree learns recursive splits with encoded labels",
                     std::invalid_argument);
 }
 
-TEST_CASE("Linear regression learns slopes and intercepts with autograd",
-          "[regression]") {
+TEST_CASE("Linear regression learns slopes and intercepts", "[regression]") {
   kittenlearn::MatRM<double> X(5, 1);
   X << -2, -1, 0, 1, 2;
   kittenlearn::MatRM<double> y(5, 2);
   y.col(0) = (2 * X.array() + 3).matrix();
   y.col(1) = (-X.array() - 2).matrix();
-  kittenlearn::classical::LinearRegression<double> model(0.1, 500);
+  kittenlearn::classical::LinearRegression<double> model;
   REQUIRE_THROWS_AS(model.predict(X), std::logic_error);
   REQUIRE(model.fit(X, y).predict(X).isApprox(y, 1e-7));
   kittenlearn::MatRM<double> query(2, 1), expected(2, 2);
@@ -59,12 +58,11 @@ TEST_CASE("Logistic regression learns binary and multinomial distributions",
   REQUIRE(model.fit(X, y, 2).predict(X) == y);
   REQUIRE(model.predict_proba(X).cols() == 2);
 }
-TEST_CASE("Gradient estimators reject invalid inputs",
-          "[regression][logistic]") {
+TEST_CASE("Linear estimators reject invalid inputs", "[regression][logistic]") {
   using namespace kittenlearn;
-  REQUIRE_THROWS_AS(classical::LinearRegression<double>(0),
+  REQUIRE_THROWS_AS(classical::LinearRegression<double>(-1),
                     std::invalid_argument);
-  REQUIRE_THROWS_AS(classical::LogisticRegression<double>(0.1, 0),
+  REQUIRE_THROWS_AS(classical::LogisticRegression<double>(0),
                     std::invalid_argument);
   MatRM<double> X = MatRM<double>::Ones(3, 1),
                 targets = MatRM<double>::Zero(3, 1);

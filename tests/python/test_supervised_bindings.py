@@ -17,7 +17,7 @@ CLASSIFIERS = [
 REGRESSORS = [
     lambda: _core.KNNRegressor(3),
     lambda: _core.DecisionTreeRegressor(),
-    lambda: _core.LinearRegression(0.02, 3000),
+    lambda: _core.LinearRegression(),
 ]
 
 

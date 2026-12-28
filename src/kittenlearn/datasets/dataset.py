@@ -43,6 +43,24 @@ class Dataset:
     allow_nan : bool, default=False
         Let models that support missing values train on them.
 
+    Attributes
+    ----------
+    task : str
+    classes_ : ndarray of shape (n_classes,)
+        Sorted original labels, for classification only.
+    feature_names : tuple of str
+    n_samples : int
+        Rows across all splits.
+    n_features : int
+    n_outputs : int
+        Number of classes, or 1 for regression.
+    allow_nan : bool
+    train, val, test : Split
+        An unsplit dataset has only ``train``, holding every row.
+    is_split : bool
+    preprocessing : tuple
+        The fitted steps, in the order they were applied.
+
     Raises
     ------
     DataError

@@ -19,7 +19,7 @@ def standardised():
 @pytest.mark.parametrize("alpha", [0.1, 1.0, 10.0, 100.0])
 def test_coefficients_match_sklearn(alpha):
     ds = standardised()
-    ours = Ridge(alpha=alpha, max_iter=3000).fit(ds)
+    ours = Ridge(alpha=alpha).fit(ds)
     reference = sk.Ridge(alpha=alpha).fit(ds.train.X, ds.train.y)
     np.testing.assert_allclose(ours.coef_, reference.coef_, rtol=1e-2, atol=1e-2)
     assert ours.intercept_ == pytest.approx(reference.intercept_, abs=1e-2)

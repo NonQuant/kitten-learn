@@ -132,9 +132,9 @@ Parameter names and defaults follow sklearn. Where our solver differs, the param
 
 | Class | Parameters | Notes |
 |---|---|---|
-| `LinearRegression` | `learning_rate=0.1`, `max_iter=1000` | Gradient descent; features should be standardised |
-| `Ridge` | `alpha=1.0`, `learning_rate=0.1`, `max_iter=1000` | Objective: mean squared error plus (alpha / n_samples) times the squared weight norm, which has the same minimiser as sklearn’s |
-| `LogisticRegression` | `C=1.0`, `learning_rate=0.1`, `max_iter=1000` | Multinomial; penalty weight 1 / (C * n_samples) on mean cross-entropy, matching sklearn’s minimiser; intercept not penalised |
+| `LinearRegression` | none | Least squares, solved directly |
+| `Ridge` | `alpha=1.0` | Objective: mean squared error plus (alpha / n_samples) times the squared weight norm, which has the same minimiser as sklearn’s |
+| `LogisticRegression` | `C=1.0`, `max_iter=1000`, `tol=1e-4` | Multinomial, fitted with L-BFGS; penalty weight 1 / (C * n_samples) on mean cross-entropy, matching sklearn’s minimiser; intercept not penalised |
 | `KNeighborsClassifier` and `KNeighborsRegressor` | `n_neighbors=5` | Euclidean distance; ties resolve toward the lowest class index |
 | `DecisionTreeClassifier` and `DecisionTreeRegressor` | `max_depth=None`, `min_samples_split=2`, `min_samples_leaf=1`, `random_state=0` | Gini for classification, variance reduction for regression |
 | `KMeans` | `n_clusters=8`, `n_init=10`, `max_iter=300`, `random_state=0` | k-means++ initialisation; `inertia_`, `labels_`, `cluster_centers_` |

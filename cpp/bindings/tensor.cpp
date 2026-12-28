@@ -42,7 +42,10 @@ std::string repr(const FloatTensor &tensor) {
 } // namespace
 
 void bind_tensor(nb::module_ &m) {
-  nb::class_<FloatTensor> tensor(m, "Tensor");
+  nb::class_<FloatTensor> tensor(
+      m, "Tensor",
+      "A float32 array that can record operations for backward().\n\n"
+      "Tensor(data, requires_grad=False) copies data.");
   tensor
       .def(
           "__init__",

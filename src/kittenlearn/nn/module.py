@@ -36,6 +36,7 @@ class Module:
     training = True
 
     def forward(self, x: Tensor) -> Tensor:
+        """Compute the output; every subclass defines it."""
         raise NotImplementedError(f"{type(self).__name__} must define forward")
 
     def __call__(self, x: Tensor | ArrayLike) -> Tensor:
@@ -53,9 +54,11 @@ class Module:
         return self
 
     def eval(self) -> Self:
+        """Switch this module and every submodule out of training mode."""
         return self.train(False)
 
     def zero_grad(self) -> None:
+        """Clear the gradients, which ``backward`` otherwise adds up."""
         for parameter in self.parameters():
             parameter.zero_grad()
 
@@ -93,6 +96,7 @@ class Module:
             assign(parameters[name], value)
 
     def parameters(self) -> list[Parameter]:
+        """Return the parameters, listing a shared one once."""
         return [parameter for _, parameter in self.named_parameters()]
 
     def named_parameters(self) -> list[tuple[str, Parameter]]:

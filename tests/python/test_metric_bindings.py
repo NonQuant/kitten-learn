@@ -91,8 +91,8 @@ def test_models_declare_whether_they_support_nan(model, supported):
 def test_l2_option_shrinks_linear_weights():
     X = RNG.normal(size=(50, 3)).astype(np.float32)
     y = (X @ np.array([[1.0], [-2.0], [0.5]])).astype(np.float32)
-    plain = _core.LinearRegression(0.1, 500)
-    ridge = _core.LinearRegression(0.1, 500, l2=1.0)
+    plain = _core.LinearRegression()
+    ridge = _core.LinearRegression(l2=1.0)
     plain.fit(X, y)
     ridge.fit(X, y)
     norm = np.linalg.norm
