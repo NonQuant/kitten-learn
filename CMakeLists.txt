@@ -7,11 +7,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(KITTENLEARN_BUILD_TESTS "Build the C++ tests" OFF)
 option(KITTENLEARN_BUILD_PYTHON "Build the Python extension" OFF)
+# Off by default so that a new compiler warning cannot break a source install.
+option(KITTENLEARN_WERROR "Treat compiler warnings as errors" OFF)
 
 if(MSVC)
-  set(KITTENLEARN_WARNINGS /W4 /WX)
+  set(KITTENLEARN_WARNINGS /W4 $<$<BOOL:${KITTENLEARN_WERROR}>:/WX>)
 else()
-  set(KITTENLEARN_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+  set(KITTENLEARN_WARNINGS -Wall -Wextra -Wpedantic
+      $<$<BOOL:${KITTENLEARN_WERROR}>:-Werror>)
 endif()
 
 include(FetchContent)
