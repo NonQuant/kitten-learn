@@ -2,6 +2,7 @@
 #include <kittenlearn/core/random.hpp>
 #include <kittenlearn/core/types.hpp>
 #include <optional>
+#include <vector>
 namespace kittenlearn::classical {
 template <class T = float> class KMeans {
 public:
@@ -29,8 +30,10 @@ public:
   void set_state(State s);
 
 private:
-  static Labels assign(Input X, const MatRM<T> &centers);
-  MatRM<T> initialize(Input X, Random &rng) const;
+  static Labels assign(const Eigen::MatrixXd &columns, const MatRM<T> &centers,
+                       std::vector<double> &nearest);
+  MatRM<T> initialize(Input X, const Eigen::MatrixXd &columns,
+                      Random &rng) const;
   Eigen::Index k_, max_iterations_;
   double tolerance_;
   std::uint32_t seed_;

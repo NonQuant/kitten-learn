@@ -1,3 +1,5 @@
+import threading
+
 import numpy as np
 import pytest
 from sklearn import tree as sk
@@ -98,3 +100,21 @@ def test_save_and_load_predicts_identically(tmp_path):
         loaded.predict_proba(ds.test), model.predict_proba(ds.test)
     )
     assert loaded.max_depth == 6
+
+
+def test_a_very_deep_tree_does_not_overflow_the_stack():
+    # Alternating labels along one feature give a tree about as deep as it has
+    # rows. A small thread stack reaches the limit without a huge dataset.
+    X = np.arange(4000.0)[:, None]
+    y = np.arange(4000) % 2
+    fitted = []
+    previous = threading.stack_size(256 * 1024)
+    try:
+        thread = threading.Thread(
+            target=lambda: fitted.append(DecisionTreeClassifier().fit(X, y))
+        )
+        thread.start()
+        thread.join()
+    finally:
+        threading.stack_size(previous)
+    np.testing.assert_array_equal(fitted[0].predict(X), y)

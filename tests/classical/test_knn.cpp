@@ -83,3 +83,13 @@ TEST_CASE("Neighbor models train and predict with missing values",
   X(0, 0) = std::numeric_limits<double>::infinity();
   REQUIRE_THROWS_AS(regressor.fit(X, y), std::invalid_argument);
 }
+
+TEST_CASE("k-NN ranks neighbours whose squared distance overflows float",
+          "[classical][knn]") {
+  kittenlearn::MatRM<float> X(3, 1), y(3, 1), query(1, 1);
+  X << 3e20f, 2e20f, 1e20f;
+  y << 3, 2, 1;
+  query << 0;
+  kittenlearn::classical::KNNRegressor<float> model(1);
+  REQUIRE(model.fit(X, y).predict(query)(0, 0) == 1);
+}

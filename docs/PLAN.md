@@ -472,18 +472,34 @@ PyTorch-style building blocks in Python over C++ tensors, kernels and update ste
 
 **Done when:** the showcase test passes, the README quickstart runs as written, and the guard-coverage test is green.
 
+### M5b. Fixes before packaging (branch `m5-fixes`)
+
+| ID | Commit subject | Work and tests |
+|---|---|---|
+| M5b.1 | `docs: plan the fixes and release tasks` | This section, the new M6 rows and the new Later items |
+| M5b.2 | `fix(tree): grow deep trees without recursion` | Fitting a tree thousands of levels deep must not overflow the stack; regression test on a small thread stack |
+| M5b.3 | `perf(neighbors): search neighbours one query at a time` | Extra memory grows with the training rows, not queries times training rows; same neighbours and tie order; faster without missing values |
+| M5b.4 | `perf(cluster): assign clusters without a distance matrix` | Assignment, initialisation and inertia use the same column-wise distance kernel as kNN |
+| M5b.5 | `docs: update benchmark numbers` | README table and notes from `benchmarks/run.py` |
+
+**Done when:** the three fixes are merged and CI is green.
+
 ### M6. Packaging and release (branch `m6-release`)
 
 | ID | Commit subject | Work and tests |
 |---|---|---|
 | M6.1 | `build: derive version from git tags` | scikit-build-core metadata provider; `kittenlearn.__version__` matches the tag; test the version format |
-| M6.2 | `build: add cibuildwheel configuration` | Linux (x86_64, aarch64) and macOS (arm64, x86_64) wheels, abi3 on Python 3.12 and later, plus an sdist; each wheel runs an import and a small fit and predict |
-| M6.3 | `ci: add wheels workflow` | Build wheels on version tags and on manual dispatch; upload artifacts |
-| M6.4 | `ci: publish with trusted publishing` | Trusted-publishing job to TestPyPI first, PyPI on tags; no tokens in the repository |
-| M6.5 | `docs: add changelog and release notes` | `CHANGELOG.md` for 0.1.0 listing the guards and the public API |
-| M6.6 | (no commit) | Publish a release candidate to TestPyPI, install it in a clean virtual environment, run the showcase |
-| M6.7 | (no commit) | Marat tags `v0.1.0`; the workflow publishes to PyPI; verify `pip install kitten-learn` in a fresh environment and run the showcase |
-| M6.8 | (no commit) | Rename the GitHub repository to `kitten-learn` and update `origin` locally |
+| M6.2 | `feat(datasets): ship the heart dataset` | `kl.datasets.load_heart()` returns a `Dataset` from a CSV inside the package, without pandas; the showcase, quickstart and examples use it, and section 6 is updated to match |
+| M6.3 | `build: warn instead of failing in user builds` | `-Werror` only when an option that CI sets is on, so a new compiler warning cannot break a source install |
+| M6.4 | `build: add package metadata and typing marker` | Project URLs, classifiers, authors, `py.typed` |
+| M6.5 | `build: include third-party licences` | Notices for Eigen (MPL-2.0), nanobind (BSD-3-Clause) and the hash map it bundles (MIT) in the wheel and sdist |
+| M6.6 | `docs: prepare readme for pypi` | Absolute links, `pip install kitten-learn`, a quickstart that runs after a plain install |
+| M6.7 | `build: add cibuildwheel configuration` | Linux (x86_64, aarch64) and macOS (arm64, x86_64) wheels, abi3 on Python 3.12 and later, plus an sdist; each wheel runs an import and a small fit and predict |
+| M6.8 | `ci: add release workflow` | `.github/workflows/release.yml` builds wheels on version tags and on manual dispatch and uploads artifacts |
+| M6.9 | `ci: publish with trusted publishing` | Job in `release.yml`: TestPyPI through the `testpypi` environment first, PyPI through the `pypi` environment on tags; no tokens in the repository |
+| M6.10 | `docs: add changelog and release notes` | `CHANGELOG.md` for 0.1.0 listing the guards and the public API |
+| M6.11 | (no commit) | Publish a release candidate to TestPyPI, install it in a clean virtual environment, run the showcase |
+| M6.12 | (no commit) | Marat tags `v0.1.0`; the workflow publishes to PyPI; verify `pip install kitten-learn` in a fresh environment and run the showcase |
 
 **Done when:** `pip install kitten-learn` in a fresh virtual environment runs the showcase unchanged.
 
@@ -513,3 +529,6 @@ PyTorch-style building blocks in Python over C++ tensors, kernels and update ste
 - Multi-output regression targets
 - Windows wheels
 - GPU backend through the existing kernel seam
+- Pickling fitted models, so that `joblib` and `multiprocessing` work
+- Stopping a long `fit` with Ctrl-C
+- `feature_importances_` on decision trees

@@ -72,3 +72,17 @@ def test_save_and_load_predicts_identically(tmp_path):
     np.testing.assert_array_equal(
         loaded.predict_proba(ds.test), model.predict_proba(ds.test)
     )
+
+
+@pytest.mark.parametrize("n_features", [1, 3, 4, 7, 9])
+def test_neighbours_match_a_brute_force_search_including_ties(n_features):
+    # Small integers make many distances exactly equal; the lower row wins.
+    rng = np.random.default_rng(n_features)
+    X = rng.integers(0, 4, (60, n_features)).astype(float)
+    queries = rng.integers(0, 4, (25, n_features)).astype(float)
+    y = rng.integers(0, 3, 60)
+    distances = ((queries[:, None] - X[None]) ** 2).sum(axis=2)
+    nearest = np.argsort(distances, axis=1, kind="stable")[:, :5]
+    expected = [np.bincount(y[row], minlength=3) / 5 for row in nearest]
+    model = KNeighborsClassifier().fit(X, y)
+    np.testing.assert_allclose(model.predict_proba(queries), expected, rtol=1e-6)

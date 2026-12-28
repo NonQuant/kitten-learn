@@ -2,28 +2,55 @@
 #include <kittenlearn/classical/knn.hpp>
 #include <kittenlearn/detail/distance.hpp>
 #include <kittenlearn/detail/validation.hpp>
-#include <numeric>
+#include <utility>
 #include <vector>
 namespace kittenlearn::classical {
 namespace {
+// The k closest in (distance, index) order, so equal distances go to the lower
+// index. A max-heap holds the best seen so far.
+template <class D>
+std::vector<Eigen::Index> closest(const D *distances, Eigen::Index n,
+                                  Eigen::Index k) {
+  std::vector<std::pair<D, Eigen::Index>> nearest;
+  for (Eigen::Index i = 0; i < k; ++i)
+    nearest.emplace_back(distances[i], i);
+  std::make_heap(nearest.begin(), nearest.end());
+  for (Eigen::Index i = k; i < n; ++i)
+    if (distances[i] < nearest.front().first) {
+      std::pop_heap(nearest.begin(), nearest.end());
+      nearest.back() = {distances[i], i};
+      std::push_heap(nearest.begin(), nearest.end());
+    }
+  std::sort_heap(nearest.begin(), nearest.end());
+  std::vector<Eigen::Index> indices;
+  for (const auto &neighbor : nearest)
+    indices.push_back(neighbor.second);
+  return indices;
+}
 template <class T>
 std::vector<std::vector<Eigen::Index>>
 neighbors(const Eigen::Ref<const MatRM<T>> &X, const MatRM<T> &train,
           Eigen::Index k) {
-  auto distances = detail::nan_squared_euclidean_distances(X, train);
+  // Without gaps, distances come from the faster column-wise kernel.
+  const bool complete = !train.hasNaN();
+  Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> columns;
+  if (complete)
+    columns = train;
+  std::vector<T> distances(static_cast<std::size_t>(train.rows()));
   std::vector<std::vector<Eigen::Index>> result(
       static_cast<std::size_t>(X.rows()));
   for (Eigen::Index row = 0; row < X.rows(); ++row) {
     auto &indices = result[static_cast<std::size_t>(row)];
-    indices.resize(static_cast<std::size_t>(train.rows()));
-    std::iota(indices.begin(), indices.end(), Eigen::Index{0});
-    std::partial_sort(indices.begin(), indices.begin() + k, indices.end(),
-                      [&](auto a, auto b) {
-                        return distances(row, a) == distances(row, b)
-                                   ? a < b
-                                   : distances(row, a) < distances(row, b);
-                      });
-    indices.resize(static_cast<std::size_t>(k));
+    if (complete && !X.row(row).hasNaN()) {
+      detail::squared_distances_to<T>(columns, X.row(row), distances.data());
+      indices = closest(distances.data(), train.rows(), k);
+      // Squares of very large values overflow T; those rows need double.
+      if (std::isfinite(distances[static_cast<std::size_t>(indices.back())]))
+        continue;
+    }
+    const auto wide =
+        detail::nan_squared_euclidean_distances(X.row(row), train);
+    indices = closest(wide.data(), train.rows(), k);
   }
   return result;
 }
