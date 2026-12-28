@@ -36,8 +36,8 @@ private:
   };
   Candidate best_split(Input X, Input y,
                        const std::vector<Eigen::Index> &rows) const;
-  Eigen::Index build(State &s, Input X, Input y,
-                     const std::vector<Eigen::Index> &rows, int depth) const;
+  void build(State &s, Input X, Input y,
+             std::vector<Eigen::Index> all_rows) const;
   int max_depth_, min_split_, min_leaf_;
   std::optional<State> state_;
 };

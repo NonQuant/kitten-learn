@@ -82,7 +82,7 @@ template <class T> void TreeEngine<T>::fit_data(Input X, Input y) {
   State s{X.cols(), y.cols(), {}};
   std::vector<Eigen::Index> rows(static_cast<std::size_t>(X.rows()));
   std::iota(rows.begin(), rows.end(), Eigen::Index{0});
-  build(s, X, y, rows, 0);
+  build(s, X, y, std::move(rows));
   set_state(std::move(s));
 }
 template <class T> MatRM<T> TreeEngine<T>::predict_values(Input X) const {
@@ -145,41 +145,57 @@ TreeEngine<T>::best_split(Input X, Input y,
   return best;
 }
 template <class T>
-Eigen::Index TreeEngine<T>::build(State &s, Input X, Input y,
-                                  const std::vector<Eigen::Index> &rows,
-                                  int depth) const {
-  const auto index = static_cast<Eigen::Index>(s.nodes.size());
-  Node node;
-  node.value.resize(static_cast<std::size_t>(y.cols()), T(0));
-  for (Eigen::Index j = 0; j < y.cols(); ++j) {
-    double value = 0;
-    for (auto row : rows)
-      value +=
-          static_cast<double>(y(row, j)) / static_cast<double>(rows.size());
-    node.value[static_cast<std::size_t>(j)] = static_cast<T>(value);
+void TreeEngine<T>::build(State &s, Input X, Input y,
+                          std::vector<Eigen::Index> all_rows) const {
+  // An explicit stack: recursion overflows on trees thousands of levels deep.
+  struct Pending {
+    std::vector<Eigen::Index> rows;
+    int depth;
+    Eigen::Index parent;
+    bool is_left;
+  };
+  std::vector<Pending> stack;
+  stack.push_back({std::move(all_rows), 0, -1, false});
+  while (!stack.empty()) {
+    const Pending task = std::move(stack.back());
+    stack.pop_back();
+    const auto &rows = task.rows;
+    const auto index = static_cast<Eigen::Index>(s.nodes.size());
+    Node node;
+    node.value.resize(static_cast<std::size_t>(y.cols()), T(0));
+    for (Eigen::Index j = 0; j < y.cols(); ++j) {
+      double value = 0;
+      for (auto row : rows)
+        value +=
+            static_cast<double>(y(row, j)) / static_cast<double>(rows.size());
+      node.value[static_cast<std::size_t>(j)] = static_cast<T>(value);
+    }
+    s.nodes.push_back(node);
+    if (task.parent >= 0) {
+      auto &parent = s.nodes[static_cast<std::size_t>(task.parent)];
+      (task.is_left ? parent.left : parent.right) = index;
+    }
+    if (task.depth >= max_depth_ ||
+        rows.size() < static_cast<std::size_t>(min_split_))
+      continue;
+    const auto split = best_split(X, y, rows);
+    if (split.feature < 0)
+      continue;
+    std::vector<Eigen::Index> left, right;
+    for (auto row : rows) {
+      const T value = X(row, split.feature);
+      const bool goes_left =
+          std::isnan(value) ? split.missing_left : value <= split.threshold;
+      (goes_left ? left : right).push_back(row);
+    }
+    auto &parent = s.nodes[static_cast<std::size_t>(index)];
+    parent.feature = split.feature;
+    parent.threshold = split.threshold;
+    parent.missing_left = split.missing_left;
+    // Left is pushed last so that nodes stay numbered in preorder.
+    stack.push_back({std::move(right), task.depth + 1, index, false});
+    stack.push_back({std::move(left), task.depth + 1, index, true});
   }
-  s.nodes.push_back(node);
-  if (depth >= max_depth_ || rows.size() < static_cast<std::size_t>(min_split_))
-    return index;
-  const auto split = best_split(X, y, rows);
-  if (split.feature < 0)
-    return index;
-  std::vector<Eigen::Index> left, right;
-  for (auto row : rows) {
-    const T value = X(row, split.feature);
-    const bool goes_left =
-        std::isnan(value) ? split.missing_left : value <= split.threshold;
-    (goes_left ? left : right).push_back(row);
-  }
-  auto l = build(s, X, y, left, depth + 1),
-       r = build(s, X, y, right, depth + 1);
-  auto &parent = s.nodes[static_cast<std::size_t>(index)];
-  parent.feature = split.feature;
-  parent.threshold = split.threshold;
-  parent.missing_left = split.missing_left;
-  parent.left = l;
-  parent.right = r;
-  return index;
 }
 
 template <class T>
