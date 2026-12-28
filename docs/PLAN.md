@@ -480,6 +480,7 @@ PyTorch-style building blocks in Python over C++ tensors, kernels and update ste
 | M5b.2 | `fix(tree): grow deep trees without recursion` | Fitting a tree thousands of levels deep must not overflow the stack; regression test on a small thread stack |
 | M5b.3 | `perf(neighbors): search neighbours one query at a time` | Extra memory grows with the training rows, not queries times training rows; same neighbours and tie order; faster without missing values |
 | M5b.4 | `perf(cluster): assign clusters without a distance matrix` | Assignment, initialisation and inertia use the same column-wise distance kernel as kNN |
+| M5b.5 | `docs: update benchmark numbers` | README table and notes from `benchmarks/run.py` |
 
 **Done when:** the three fixes are merged and CI is green.
 
