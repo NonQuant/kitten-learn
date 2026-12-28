@@ -44,14 +44,16 @@ add_library(kittenlearn INTERFACE)
 target_link_libraries(kittenlearn INTERFACE kittenlearn_core)
 
 if(KITTENLEARN_BUILD_PYTHON)
-  find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Module)
+  find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Module
+    OPTIONAL_COMPONENTS Development.SABIModule)
   FetchContent_Declare(nanobind
     GIT_REPOSITORY https://github.com/wjakob/nanobind.git
     GIT_TAG v3.1.0
     GIT_SHALLOW TRUE)
   FetchContent_MakeAvailable(nanobind)
 
-  nanobind_add_module(_core NB_STATIC cpp/bindings/module.cpp
+  # STABLE_ABI applies from Python 3.12; nanobind ignores it on 3.11.
+  nanobind_add_module(_core STABLE_ABI NB_STATIC cpp/bindings/module.cpp
     cpp/bindings/tensor.cpp cpp/bindings/ops.cpp cpp/bindings/autograd.cpp
     cpp/bindings/supervised.cpp cpp/bindings/unsupervised.cpp
     cpp/bindings/errors.cpp cpp/bindings/data.cpp cpp/bindings/metrics.cpp

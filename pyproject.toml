@@ -41,12 +41,22 @@ dev = ["pytest", "ruff", "pandas", "scikit-learn"]
 [tool.scikit-build]
 cmake.define.KITTENLEARN_BUILD_PYTHON = "ON"
 wheel.packages = ["src/kittenlearn"]
+wheel.py-api = "cp312"
 metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
 
 [tool.setuptools_scm]
 # PyPI rejects the "+commit" suffix that untagged builds get by default.
 local_scheme = "no-local-version"
 fallback_version = "0.1.0.dev0"
+
+[tool.cibuildwheel]
+# The cp312 wheel uses the stable ABI, so it is only tested again on 3.13.
+build = "cp311-* cp312-* cp313-*"
+skip = "*-musllinux_*"
+test-command = "python {project}/packaging/smoke.py"
+
+[tool.cibuildwheel.macos.environment]
+MACOSX_DEPLOYMENT_TARGET = "10.15"
 
 [tool.ruff]
 target-version = "py311"
