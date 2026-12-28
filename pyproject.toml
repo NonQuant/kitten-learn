@@ -11,6 +11,27 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.25"]
+authors = [{ name = "NonQuant" }]
+keywords = ["machine learning", "autograd", "scikit-learn", "neural networks"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/NonQuant/kitten-learn"
+Issues = "https://github.com/NonQuant/kitten-learn/issues"
+Changelog = "https://github.com/NonQuant/kitten-learn/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 pandas = ["pandas"]
