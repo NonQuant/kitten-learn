@@ -19,13 +19,15 @@ template <class T> KMeans<T> &KMeans<T>::fit(Input X) {
   detail::validate_features(X);
   if (k_ > X.rows())
     throw std::invalid_argument("n_clusters exceeds the sample count");
+  const Eigen::MatrixXd columns = X.template cast<double>();
+  std::vector<double> distances;
   Random rng(seed_);
   std::optional<State> best;
   for (int restart = 0; restart < n_init_; ++restart) {
     State current;
-    current.centroids = initialize(X, rng);
+    current.centroids = initialize(X, columns, rng);
     for (Eigen::Index iteration = 0; iteration < max_iterations_; ++iteration) {
-      auto labels = assign(X, current.centroids);
+      auto labels = assign(columns, current.centroids, distances);
       MatRM<double> updated = MatRM<double>::Zero(k_, X.cols());
       std::vector<Eigen::Index> counts(static_cast<std::size_t>(k_), 0);
       for (Eigen::Index i = 0; i < labels.size(); ++i)
@@ -50,11 +52,9 @@ template <class T> KMeans<T> &KMeans<T>::fit(Input X) {
       if (shift <= tolerance_)
         break;
     }
-    current.labels = assign(X, current.centroids);
-    const auto distances =
-        detail::squared_euclidean_distances(X, current.centroids);
-    for (Eigen::Index i = 0; i < X.rows(); ++i)
-      current.inertia += distances(i, current.labels(i));
+    current.labels = assign(columns, current.centroids, distances);
+    for (double distance : distances)
+      current.inertia += distance;
     if (!std::isfinite(current.inertia))
       throw std::overflow_error("KMeans inertia overflow");
     if (!best || current.inertia < best->inertia)
@@ -66,7 +66,8 @@ template <class T> KMeans<T> &KMeans<T>::fit(Input X) {
 template <class T> Labels KMeans<T>::predict(Input X) const {
   const auto &s = state();
   detail::validate_feature_count(X, s.centroids.cols());
-  return assign(X, s.centroids);
+  std::vector<double> distances;
+  return assign(X.template cast<double>(), s.centroids, distances);
 }
 template <class T> Labels KMeans<T>::fit_predict(Input X) {
   fit(X);
@@ -85,36 +86,50 @@ template <class T> void KMeans<T>::set_state(State s) {
     throw std::invalid_argument("invalid KMeans state");
   state_ = std::move(s);
 }
-template <class T> Labels KMeans<T>::assign(Input X, const MatRM<T> &centers) {
-  auto distances = detail::squared_euclidean_distances(X, centers);
-  if (!distances.allFinite())
-    throw std::overflow_error("KMeans squared distances overflow");
-  Labels labels(X.rows());
-  for (Eigen::Index i = 0; i < X.rows(); ++i) {
-    Eigen::Index index;
-    distances.row(i).minCoeff(&index);
-    labels(i) = static_cast<std::int32_t>(index);
+// One centre at a time, so the working memory grows with the rows only.
+template <class T>
+Labels KMeans<T>::assign(const Eigen::MatrixXd &columns,
+                         const MatRM<T> &centers,
+                         std::vector<double> &nearest) {
+  const auto rows = static_cast<std::size_t>(columns.rows());
+  nearest.assign(rows, std::numeric_limits<double>::infinity());
+  std::vector<double> distances(rows);
+  Labels labels = Labels::Zero(columns.rows());
+  for (Eigen::Index cluster = 0; cluster < centers.rows(); ++cluster) {
+    detail::squared_distances_to<double>(
+        columns, centers.row(cluster).template cast<double>(),
+        distances.data());
+    for (std::size_t i = 0; i < rows; ++i) {
+      if (!std::isfinite(distances[i]))
+        throw std::overflow_error("KMeans squared distances overflow");
+      if (distances[i] < nearest[i]) {
+        nearest[i] = distances[i];
+        labels(static_cast<Eigen::Index>(i)) =
+            static_cast<std::int32_t>(cluster);
+      }
+    }
   }
   return labels;
 }
-template <class T> MatRM<T> KMeans<T>::initialize(Input X, Random &rng) const {
+template <class T>
+MatRM<T> KMeans<T>::initialize(Input X, const Eigen::MatrixXd &columns,
+                               Random &rng) const {
   MatRM<T> centers(k_, X.cols());
   std::vector<double> nearest(static_cast<std::size_t>(X.rows()),
                               std::numeric_limits<double>::infinity());
+  std::vector<double> distances(nearest.size());
   std::vector<bool> chosen(static_cast<std::size_t>(X.rows()), false);
   std::uniform_int_distribution<Eigen::Index> first(0, X.rows() - 1);
   Eigen::Index selected = first(rng.engine());
   for (Eigen::Index cluster = 0; cluster < k_; ++cluster) {
     centers.row(cluster) = X.row(selected);
     chosen[static_cast<std::size_t>(selected)] = true;
-    for (Eigen::Index i = 0; i < X.rows(); ++i) {
-      double distance = (X.row(i).template cast<double>() -
-                         X.row(selected).template cast<double>())
-                            .squaredNorm();
-      if (!std::isfinite(distance))
+    detail::squared_distances_to<double>(
+        columns, X.row(selected).template cast<double>(), distances.data());
+    for (std::size_t i = 0; i < nearest.size(); ++i) {
+      if (!std::isfinite(distances[i]))
         throw std::overflow_error("KMeans initialization distances overflow");
-      nearest[static_cast<std::size_t>(i)] =
-          std::min(nearest[static_cast<std::size_t>(i)], distance);
+      nearest[i] = std::min(nearest[i], distances[i]);
     }
     if (cluster + 1 == k_)
       break;
