@@ -1,17 +1,14 @@
 """One dataset for classical models and a neural network, start to finish."""
 
-from pathlib import Path
-
 import kittenlearn as kl
 from kittenlearn import nn
+from kittenlearn.datasets import load_heart
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.neural_network import EarlyStopping, NeuralNet
 from kittenlearn.preprocessing import OneHotEncoder, SimpleImputer, StandardScaler
 from kittenlearn.tree import DecisionTreeClassifier
 
-HEART = Path(__file__).parent / "data" / "heart.csv"
-
-ds = kl.Dataset.from_csv(HEART, target="disease")
+ds = load_heart()
 ds = ds.split(test=0.2, val=0.1, seed=42).preprocess(
     SimpleImputer(strategy="median"),
     OneHotEncoder(),

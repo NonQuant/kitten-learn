@@ -1,16 +1,37 @@
 [build-system]
-requires = ["scikit-build-core>=0.12"]
+requires = ["scikit-build-core>=0.12", "setuptools-scm>=8"]
 build-backend = "scikit_build_core.build"
 
 [project]
 name = "kitten-learn"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "A small, sklearn-flavored ML library with a C++ engine"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "licenses/*"]
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.25"]
+authors = [{ name = "NonQuant" }]
+keywords = ["machine learning", "autograd", "scikit-learn", "neural networks"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/NonQuant/kitten-learn"
+Issues = "https://github.com/NonQuant/kitten-learn/issues"
+Changelog = "https://github.com/NonQuant/kitten-learn/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 pandas = ["pandas"]
@@ -20,6 +41,22 @@ dev = ["pytest", "ruff", "pandas", "scikit-learn"]
 [tool.scikit-build]
 cmake.define.KITTENLEARN_BUILD_PYTHON = "ON"
 wheel.packages = ["src/kittenlearn"]
+wheel.py-api = "cp312"
+metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
+
+[tool.setuptools_scm]
+# PyPI rejects the "+commit" suffix that untagged builds get by default.
+local_scheme = "no-local-version"
+fallback_version = "0.1.0.dev0"
+
+[tool.cibuildwheel]
+# The cp312 wheel uses the stable ABI, so it is only tested again on 3.13.
+build = "cp311-* cp312-* cp313-*"
+skip = "*-musllinux_*"
+test-command = "python {project}/packaging/smoke.py"
+
+[tool.cibuildwheel.macos.environment]
+MACOSX_DEPLOYMENT_TARGET = "10.15"
 
 [tool.ruff]
 target-version = "py311"

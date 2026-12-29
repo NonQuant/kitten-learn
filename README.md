@@ -6,29 +6,34 @@ networks alike, and the common ways of fooling yourself are errors or warnings.
 
 ## Install
 
-The package is not on PyPI yet. Install it from a clone; you need Python 3.11 or
-newer, CMake and a C++ compiler:
+```sh
+pip install kitten-learn
+```
+
+You need Python 3.11 or newer. The only dependency is NumPy; the `pandas` and
+`sklearn` extras add those two. Wheels are built for Linux and macOS. Windows is
+planned after v0.1.
+
+To work on the library, install it from a clone, which also needs CMake and a
+C++ compiler:
 
 ```sh
-git clone https://github.com/NonQuant/kitten-ml.git
-cd kitten-ml
+git clone https://github.com/NonQuant/kitten-learn.git
+cd kitten-learn
 pip install -e '.[dev]'
 ```
 
-Linux and macOS are supported; Windows is planned after v0.1.
-
 ## Quickstart
-
-Run this from the repository root:
 
 ```python
 import kittenlearn as kl
 from kittenlearn import nn
+from kittenlearn.datasets import load_heart
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.neural_network import EarlyStopping, NeuralNet
 from kittenlearn.preprocessing import OneHotEncoder, SimpleImputer, StandardScaler
 
-ds = kl.Dataset.from_csv("examples/data/heart.csv", target="disease")
+ds = load_heart()  # or kl.Dataset.from_csv(path, target=...), with pandas
 ds = ds.split(test=0.2, val=0.1, seed=42).preprocess(
     SimpleImputer(strategy="median"), OneHotEncoder(), StandardScaler()
 )
@@ -44,7 +49,7 @@ print(kl.load("heart.kl").predict(ds.test[:3]))
 ```
 
 More scripts, one per model family and one with a hand-written training loop,
-are in [examples/](examples). The CSV there is synthetic.
+are in [examples/](https://github.com/NonQuant/kitten-learn/tree/main/examples). The heart data is synthetic.
 
 ## The dataset comes first
 
@@ -71,7 +76,7 @@ saved model carries its preprocessing with it.
 | train with a learning rate that blows up | raises `DivergenceError` |
 
 The full list, with the test behind each promise, is in
-[docs/GUARDS.md](docs/GUARDS.md).
+[docs/GUARDS.md](https://github.com/NonQuant/kitten-learn/blob/main/docs/GUARDS.md).
 
 ## Coming from scikit-learn
 
@@ -133,9 +138,9 @@ median of three runs.
 | M3        | Metrics and classical models                            | Done        |
 | M4        | Neural networks on the same `Dataset`                   | Done        |
 | M5        | Docs, examples and benchmarks                           | Done        |
-| M6        | Wheels and PyPI release                                 | Not started |
+| M6        | Wheels and PyPI release                                 | Done        |
 
-The plan for v0.1 is in [docs/PLAN.md](docs/PLAN.md).
+The plan for v0.1 is in [docs/PLAN.md](https://github.com/NonQuant/kitten-learn/blob/main/docs/PLAN.md).
 
 ## Developing the engine
 

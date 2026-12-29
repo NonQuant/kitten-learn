@@ -7,11 +7,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(KITTENLEARN_BUILD_TESTS "Build the C++ tests" OFF)
 option(KITTENLEARN_BUILD_PYTHON "Build the Python extension" OFF)
+# Off by default so that a new compiler warning cannot break a source install.
+option(KITTENLEARN_WERROR "Treat compiler warnings as errors" OFF)
 
 if(MSVC)
-  set(KITTENLEARN_WARNINGS /W4 /WX)
+  set(KITTENLEARN_WARNINGS /W4 $<$<BOOL:${KITTENLEARN_WERROR}>:/WX>)
 else()
-  set(KITTENLEARN_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+  set(KITTENLEARN_WARNINGS -Wall -Wextra -Wpedantic
+      $<$<BOOL:${KITTENLEARN_WERROR}>:-Werror>)
 endif()
 
 include(FetchContent)
@@ -41,14 +44,16 @@ add_library(kittenlearn INTERFACE)
 target_link_libraries(kittenlearn INTERFACE kittenlearn_core)
 
 if(KITTENLEARN_BUILD_PYTHON)
-  find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Module)
+  find_package(Python 3.11 REQUIRED COMPONENTS Interpreter Development.Module
+    OPTIONAL_COMPONENTS Development.SABIModule)
   FetchContent_Declare(nanobind
     GIT_REPOSITORY https://github.com/wjakob/nanobind.git
     GIT_TAG v3.1.0
     GIT_SHALLOW TRUE)
   FetchContent_MakeAvailable(nanobind)
 
-  nanobind_add_module(_core NB_STATIC cpp/bindings/module.cpp
+  # STABLE_ABI applies from Python 3.12; nanobind ignores it on 3.11.
+  nanobind_add_module(_core STABLE_ABI NB_STATIC cpp/bindings/module.cpp
     cpp/bindings/tensor.cpp cpp/bindings/ops.cpp cpp/bindings/autograd.cpp
     cpp/bindings/supervised.cpp cpp/bindings/unsupervised.cpp
     cpp/bindings/errors.cpp cpp/bindings/data.cpp cpp/bindings/metrics.cpp

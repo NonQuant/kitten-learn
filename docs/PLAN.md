@@ -257,12 +257,13 @@ This script must run unchanged at the end of M5 and is the acceptance test for t
 ```python
 import kittenlearn as kl
 from kittenlearn import nn
+from kittenlearn.datasets import load_heart
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.neural_network import EarlyStopping, NeuralNet
 from kittenlearn.preprocessing import OneHotEncoder, SimpleImputer, StandardScaler
 from kittenlearn.tree import DecisionTreeClassifier
 
-ds = kl.Dataset.from_csv("heart.csv", target="disease")
+ds = load_heart()
 ds = ds.split(test=0.2, val=0.1, seed=42).preprocess(
     SimpleImputer(strategy="median"),
     OneHotEncoder(),
@@ -495,8 +496,8 @@ PyTorch-style building blocks in Python over C++ tensors, kernels and update ste
 | M6.5 | `build: include third-party licences` | Notices for Eigen (MPL-2.0), nanobind (BSD-3-Clause) and the hash map it bundles (MIT) in the wheel and sdist |
 | M6.6 | `docs: prepare readme for pypi` | Absolute links, `pip install kitten-learn`, a quickstart that runs after a plain install |
 | M6.7 | `build: add cibuildwheel configuration` | Linux (x86_64, aarch64) and macOS (arm64, x86_64) wheels, abi3 on Python 3.12 and later, plus an sdist; each wheel runs an import and a small fit and predict |
-| M6.8 | `ci: add release workflow` | `.github/workflows/release.yml` builds wheels on version tags and on manual dispatch and uploads artifacts |
-| M6.9 | `ci: publish with trusted publishing` | Job in `release.yml`: TestPyPI through the `testpypi` environment first, PyPI through the `pypi` environment on tags; no tokens in the repository |
+| M6.8 | `ci: add release workflow` | `.github/workflows/release.yml` builds wheels and the sdist on version tags, on manual dispatch and on pull requests that change the build, and uploads artifacts |
+| M6.9 | `ci: publish with trusted publishing` | Job in `release.yml`: TestPyPI through the `testpypi` environment first, PyPI through the `pypi` environment on tags other than release candidates; no tokens in the repository |
 | M6.10 | `docs: add changelog and release notes` | `CHANGELOG.md` for 0.1.0 listing the guards and the public API |
 | M6.11 | (no commit) | Publish a release candidate to TestPyPI, install it in a clean virtual environment, run the showcase |
 | M6.12 | (no commit) | Marat tags `v0.1.0`; the workflow publishes to PyPI; verify `pip install kitten-learn` in a fresh environment and run the showcase |
