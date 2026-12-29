@@ -118,3 +118,10 @@ def test_a_very_deep_tree_does_not_overflow_the_stack():
     finally:
         threading.stack_size(previous)
     np.testing.assert_array_equal(fitted[0].predict(X), y)
+
+
+def test_learns_xor_where_no_first_split_lowers_the_error():
+    X = [[0, 0], [0, 1], [1, 0], [1, 1]] * 5
+    y = [0, 1, 1, 0] * 5
+    model = DecisionTreeClassifier().fit(X, y)
+    assert model.predict(X).tolist() == y
