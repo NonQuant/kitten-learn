@@ -229,3 +229,18 @@ def test_raw_rows_and_the_preprocessed_split_get_the_same_predictions(make):
     np.testing.assert_array_equal(
         model.predict_proba(raw.test.X), model.predict_proba(ds.test)
     )
+
+
+@pytest.mark.parametrize("make", CLASSIFIERS + REGRESSORS + UNSUPERVISED)
+def test_a_failed_fit_leaves_the_model_as_it_was(make, monkeypatch):
+    def fail(**options):
+        raise RuntimeError("core failed")
+
+    ds = numeric("regression" if make in REGRESSORS else "classification")
+    fitted, new = make().fit(ds), make()
+    for model in (fitted, new):
+        monkeypatch.setattr(model, "_make_core", fail)
+        before = dict(vars(model))
+        with pytest.raises(RuntimeError, match="core failed"):
+            model.fit(ds.split().preprocess(StandardScaler()))
+        assert vars(model) == before

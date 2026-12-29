@@ -168,14 +168,7 @@ class NeuralNet(Model):
         check_seed(self.seed)
         callbacks = CallbackList(callbacks)
         dataset = self._as_dataset(X, y)
-        before = dict(vars(self))
-        try:
-            self._train(dataset, epochs, batch_size, shuffle, callbacks, verbose)
-        except BaseException:
-            # A failed fit must not leave a half-fitted model behind.
-            vars(self).clear()
-            vars(self).update(before)
-            raise
+        self._train(dataset, epochs, batch_size, shuffle, callbacks, verbose)
         return self
 
     def predict(self, X: Any) -> np.ndarray:

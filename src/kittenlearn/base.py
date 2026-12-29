@@ -244,7 +244,7 @@ class Model(BaseEstimator):
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if "fit" in vars(cls):
-            cls.fit = _timed(cls.fit)
+            cls.fit = _wrap_fit(cls.fit)
 
     def _fit_input(self, X: Any, y: Any = None) -> TrainingData:
         dataset = self._as_dataset(X, y)
@@ -515,16 +515,23 @@ class Model(BaseEstimator):
         return _kind(self) not in ("classifier", "regressor")
 
 
-def _timed(fit: Callable[..., Any]) -> Callable[..., Any]:
-    # Every model records how long fit took, for compare.
+def _wrap_fit(fit: Callable[..., Any]) -> Callable[..., Any]:
+    # Every model records how long fit took, for compare, and is left as it was
+    # if fit fails.
     @functools.wraps(fit)
-    def timed_fit(self: Model, *args: Any, **kwargs: Any) -> Any:
+    def wrapped_fit(self: Model, *args: Any, **kwargs: Any) -> Any:
+        before = dict(vars(self))
         start = time.perf_counter()
-        result = fit(self, *args, **kwargs)
+        try:
+            result = fit(self, *args, **kwargs)
+        except BaseException:
+            vars(self).clear()
+            vars(self).update(before)
+            raise
         self.fit_seconds_ = time.perf_counter() - start
         return result
 
-    return timed_fit
+    return wrapped_fit
 
 
 def _kind(model: Model) -> str | None:
