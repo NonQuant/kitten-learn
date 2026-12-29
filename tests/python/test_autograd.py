@@ -100,3 +100,13 @@ def test_requires_grad_shows_in_the_repr():
 def test_backward_needs_a_tracked_tensor():
     with pytest.raises(KittenLearnError, match="does not require gradients"):
         kl.Tensor(np.ones(2)).backward()
+
+
+def test_freeing_a_long_graph_does_not_overflow_the_stack():
+    x = leaf([1.0])
+    total = x
+    for _ in range(300_000):
+        total = total + x
+    total.backward()
+    del total
+    assert x.grad.numpy().tolist() == [300_001.0]

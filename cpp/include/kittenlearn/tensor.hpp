@@ -11,7 +11,19 @@ template <class T> class Tensor;
 template <class T> class TensorImpl {
 public:
   inline static std::atomic<std::size_t> live_count{0};
-  ~TensorImpl() { --live_count; }
+  ~TensorImpl() {
+    --live_count;
+    // Free the graph with a loop: nodes releasing their parents recursively
+    // overflow the stack on a long graph.
+    std::vector<std::shared_ptr<TensorImpl>> released;
+    detach_graph(released);
+    while (!released.empty()) {
+      const auto next = std::move(released.back());
+      released.pop_back();
+      if (next.use_count() == 1)
+        next->detach_graph(released);
+    }
+  }
   TensorImpl(const TensorImpl &) = delete;
   TensorImpl &operator=(const TensorImpl &) = delete;
 
@@ -21,6 +33,14 @@ private:
     std::vector<std::shared_ptr<TensorImpl>> parents;
     std::function<void(const kernels::Array<T> &)> backward;
   };
+  void detach_graph(std::vector<std::shared_ptr<TensorImpl>> &parents) {
+    if (!node_)
+      return;
+    for (auto &parent : node_->parents)
+      parents.push_back(std::move(parent));
+    // backward also holds the inputs; the list above keeps them alive here.
+    node_.reset();
+  }
   TensorImpl(kernels::Array<T> data, bool requires_grad)
       : data_(std::move(data)), requires_grad_(requires_grad) {
     ++live_count;
