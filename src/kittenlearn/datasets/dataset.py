@@ -390,6 +390,7 @@ class Dataset:
                     y_encoded=split.y_encoded,
                     feature_names=names,
                     name=name,
+                    preprocessing=split.preprocessing + (step,),
                 )
                 for name, split in splits.items()
             }

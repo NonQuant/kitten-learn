@@ -469,6 +469,7 @@ class Model(BaseEstimator):
                 "such as ds.test"
             )
         if isinstance(X, Split):
+            self._check_preprocessing(X)
             features, names, named = X.X, X.feature_names, True
         else:
             features, names, named = self._preprocess(X)
@@ -481,6 +482,14 @@ class Model(BaseEstimator):
         features = check_array(features)
         self._check_nan(features, names, self._allow_nan)
         return features
+
+    def _check_preprocessing(self, split: Split) -> None:
+        if _fitted_values(split.preprocessing) != _fitted_values(self.preprocessing_):
+            raise DataError(
+                f"the {split.name} split was not preprocessed like the data "
+                f"{type(self).__name__} was fitted on; pass a split of the dataset "
+                "given to fit, or raw rows"
+            )
 
     def _preprocess(self, X: Any) -> tuple[np.ndarray, tuple[str, ...], bool]:
         if not self.preprocessing_:
@@ -532,6 +541,20 @@ def _wrap_fit(fit: Callable[..., Any]) -> Callable[..., Any]:
         return result
 
     return wrapped_fit
+
+
+def _fitted_values(value: Any) -> Any:
+    # Preprocessing steps as plain values, equal for a saved and loaded copy.
+    if isinstance(value, (np.ndarray, np.generic)):
+        value = value.tolist()
+    if isinstance(value, (list, tuple)):
+        return [_fitted_values(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _fitted_values(item) for key, item in value.items()}
+    if isinstance(value, BaseEstimator):
+        return [type(value).__qualname__, _fitted_values(vars(value))]
+    # NaN does not equal itself, so floats are compared as text.
+    return repr(value) if isinstance(value, float) else value
 
 
 def _kind(model: Model) -> str | None:
