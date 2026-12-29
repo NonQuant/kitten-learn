@@ -1,6 +1,9 @@
 import numpy as np
 import pytest
 
+import kittenlearn as kl
+from kittenlearn import nn
+from kittenlearn.cluster import KMeans
 from kittenlearn.datasets import (
     Dataset,
     make_blobs,
@@ -74,3 +77,30 @@ def test_invalid_arguments_are_refused():
         make_moons(noise=-1)
     with pytest.raises(ValueError, match="n_samples must be positive"):
         make_xor(0)
+
+
+@pytest.mark.guard("G11")
+def test_a_seed_gives_these_values_on_every_platform():
+    # The std library's shuffle and distributions differ between Linux and macOS.
+    ds = Dataset(np.arange(20).reshape(10, 2), [0, 1] * 5).split(seed=42)
+    assert ds.train.X[:, 0].tolist() == [16, 8, 10, 12, 14, 18]
+    assert ds.test.X[:, 0].tolist() == [4, 6]
+    regression = make_regression(2, n_features=2, noise=0.5, seed=42)
+    np.testing.assert_allclose(
+        regression.train.X, [[-0.2341370, 0.7674347], [0.5425600, -0.4657297]], 1e-6
+    )
+    np.testing.assert_allclose(regression.train.y, [0.2445587, -1.0654808], 1e-6)
+    blobs = make_blobs(3, centers=2, seed=42)
+    np.testing.assert_allclose(blobs.train.X[0], [5.4073133, 2.5157299], 1e-6)
+    assert blobs.train.y.tolist() == [1, 0, 0]
+    kl.manual_seed(42)
+    np.testing.assert_allclose(
+        nn.Linear(2, 2).weight.numpy(),
+        [[-0.1382643, 1.5230298], [-0.2341370, 0.7674347]],
+        1e-6,
+    )
+    rows = np.random.default_rng(0).normal(size=(40, 2))
+    clusters = KMeans(5, n_init=1, max_iter=1, random_state=42).fit(rows)
+    assert "".join(map(str, clusters.labels_)) == (
+        "3320324432223324223020300324243130121120"
+    )

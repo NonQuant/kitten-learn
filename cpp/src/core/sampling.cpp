@@ -71,9 +71,6 @@ std::vector<Eigen::Index> apportion(const std::vector<Eigen::Index> &counts,
     }
   return shares;
 }
-void shuffle(Rows &rows, Random &rng) {
-  std::shuffle(rows.begin(), rows.end(), rng.engine());
-}
 } // namespace
 
 Indices shuffled_indices(Eigen::Index n, std::uint32_t seed) {
@@ -81,7 +78,7 @@ Indices shuffled_indices(Eigen::Index n, std::uint32_t seed) {
     throw std::invalid_argument("n must not be negative");
   Random rng(seed);
   auto rows = iota_rows(n);
-  shuffle(rows, rng);
+  rng.shuffle(rows);
   return to_indices(rows);
 }
 
@@ -124,7 +121,7 @@ SplitIndices stratified_split_indices(const Eigen::Ref<const Labels> &y,
   Rows train, validation, testing;
   for (std::size_t c = 0; c < members.size(); ++c) {
     auto &rows = members[c];
-    shuffle(rows, rng);
+    rng.shuffle(rows);
     const auto test_end = rows.begin() + test_shares[c];
     const auto val_end = test_end + val_shares[c];
     testing.insert(testing.end(), rows.begin(), test_end);
@@ -132,7 +129,7 @@ SplitIndices stratified_split_indices(const Eigen::Ref<const Labels> &y,
     train.insert(train.end(), val_end, rows.end());
   }
   for (auto *rows : {&train, &validation, &testing})
-    shuffle(*rows, rng);
+    rng.shuffle(*rows);
   return {to_indices(train), to_indices(validation), to_indices(testing)};
 }
 } // namespace kittenlearn

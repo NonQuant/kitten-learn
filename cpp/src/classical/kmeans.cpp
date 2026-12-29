@@ -119,8 +119,8 @@ MatRM<T> KMeans<T>::initialize(Input X, const Eigen::MatrixXd &columns,
                               std::numeric_limits<double>::infinity());
   std::vector<double> distances(nearest.size());
   std::vector<bool> chosen(static_cast<std::size_t>(X.rows()), false);
-  std::uniform_int_distribution<Eigen::Index> first(0, X.rows() - 1);
-  Eigen::Index selected = first(rng.engine());
+  auto selected = static_cast<Eigen::Index>(
+      rng.below(static_cast<std::uint64_t>(X.rows())));
   for (Eigen::Index cluster = 0; cluster < k_; ++cluster) {
     centers.row(cluster) = X.row(selected);
     chosen[static_cast<std::size_t>(selected)] = true;
@@ -140,12 +140,17 @@ MatRM<T> KMeans<T>::initialize(Input X, const Eigen::MatrixXd &columns,
       while (chosen[static_cast<std::size_t>(selected)])
         ++selected;
     } else {
-      std::vector<double> weights = nearest;
-      for (auto &value : weights)
-        value /= maximum;
-      std::discrete_distribution<Eigen::Index> sample(weights.begin(),
-                                                      weights.end());
-      selected = sample(rng.engine());
+      // Draw a row with probability proportional to its squared distance.
+      double total = 0;
+      for (double value : nearest)
+        total += value / maximum;
+      double target = rng.uniform() * total;
+      for (std::size_t i = 0; i < nearest.size() && target >= 0; ++i) {
+        if (nearest[i] == 0)
+          continue;
+        selected = static_cast<Eigen::Index>(i);
+        target -= nearest[i] / maximum;
+      }
     }
   }
   return centers;

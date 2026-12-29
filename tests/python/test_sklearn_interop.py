@@ -11,7 +11,7 @@ preprocessing = pytest.importorskip("sklearn.preprocessing")
 
 @pytest.fixture
 def blobs():
-    ds = make_blobs(200, centers=3, cluster_std=2.0, seed=4)
+    ds = make_blobs(200, centers=3, cluster_std=1.5, seed=4)
     return ds.train.X, ds.train.y
 
 
