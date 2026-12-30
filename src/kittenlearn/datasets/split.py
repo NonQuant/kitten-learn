@@ -1,7 +1,7 @@
 import hashlib
 from collections.abc import Iterator
 from functools import cached_property
-from typing import Self
+from typing import Any, Self
 
 import numpy as np
 
@@ -27,6 +27,8 @@ class Split:
         int32 class indices for classification, otherwise the same as ``y``.
     feature_names : tuple of str
     name : {"train", "val", "test"}
+    preprocessing : tuple
+        The fitted steps that produced ``X``.
     """
 
     def __init__(
@@ -37,6 +39,7 @@ class Split:
         y_encoded: np.ndarray | None = None,
         feature_names: tuple[str, ...],
         name: str,
+        preprocessing: tuple[Any, ...] = (),
     ) -> None:
         if name not in SPLIT_NAMES:
             raise ValueError(f"name must be one of {SPLIT_NAMES}, got {name!r}")
@@ -45,6 +48,7 @@ class Split:
         self._y_encoded = self._y if y_encoded is None else _read_only(y_encoded)
         self._feature_names = tuple(feature_names)
         self._name = name
+        self._preprocessing = tuple(preprocessing)
 
     @property
     def X(self) -> np.ndarray:
@@ -65,6 +69,10 @@ class Split:
     @property
     def name(self) -> str:
         return self._name
+
+    @property
+    def preprocessing(self) -> tuple[Any, ...]:
+        return self._preprocessing
 
     @cached_property
     def fingerprint(self) -> str:
@@ -136,6 +144,7 @@ class Split:
             y_encoded=None if self._y is None else self._y_encoded[rows],
             feature_names=self._feature_names,
             name=name,
+            preprocessing=self._preprocessing,
         )
 
     def __repr__(self) -> str:

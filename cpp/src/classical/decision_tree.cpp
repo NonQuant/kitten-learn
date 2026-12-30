@@ -2,6 +2,7 @@
 #include <cmath>
 #include <kittenlearn/classical/decision_tree.hpp>
 #include <kittenlearn/detail/validation.hpp>
+#include <limits>
 #include <numeric>
 namespace kittenlearn::classical {
 namespace {
@@ -110,6 +111,11 @@ TreeEngine<T>::best_split(Input X, Input y,
                           const std::vector<Eigen::Index> &rows) const {
   Candidate best;
   const double all_rows_error = prefix_errors<T>(y, rows, false).back();
+  if (all_rows_error == 0)
+    return best;
+  // An impure node is split even when no split lowers the error at once, as on
+  // XOR, where only the children's splits do.
+  best.gain = -std::numeric_limits<double>::infinity();
   for (Eigen::Index feature = 0; feature < X.cols(); ++feature) {
     std::vector<Eigen::Index> sorted;
     for (auto row : rows)

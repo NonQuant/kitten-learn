@@ -21,18 +21,13 @@ void require_noise(double noise, const char *name) {
                                 " must be finite and non-negative");
 }
 void add_noise(MatRM<double> &X, double noise, Random &rng) {
-  // A normal distribution needs a positive standard deviation; libstdc++
-  // aborts on zero when its assertions are on.
-  if (noise == 0.0)
-    return;
-  std::normal_distribution<double> distribution(0.0, noise);
   for (Eigen::Index i = 0; i < X.size(); ++i)
-    X.data()[i] += distribution(rng.engine());
+    X.data()[i] += noise * rng.normal();
 }
 Generated shuffled_rows(const Generated &data, Random &rng) {
   std::vector<Eigen::Index> order(static_cast<std::size_t>(data.X.rows()));
   std::iota(order.begin(), order.end(), Eigen::Index{0});
-  std::shuffle(order.begin(), order.end(), rng.engine());
+  rng.shuffle(order);
   Generated result{MatRM<double>(data.X.rows(), data.X.cols()),
                    Eigen::VectorXd(data.y.size())};
   for (Eigen::Index row = 0; row < data.X.rows(); ++row) {
@@ -54,14 +49,13 @@ Generated make_blobs(Eigen::Index n_samples, Eigen::Index n_centers,
     throw std::invalid_argument("n_features must be positive");
   require_noise(cluster_std, "cluster_std");
   Random rng(seed);
-  std::uniform_real_distribution<double> centre_distribution(-10.0, 10.0);
   MatRM<double> centres(n_centers, n_features);
   for (Eigen::Index i = 0; i < centres.size(); ++i)
-    centres.data()[i] = centre_distribution(rng.engine());
+    centres.data()[i] = -10.0 + 20.0 * rng.uniform();
   std::vector<Eigen::Index> labels(static_cast<std::size_t>(n_samples));
   for (Eigen::Index row = 0; row < n_samples; ++row)
     labels[static_cast<std::size_t>(row)] = row % n_centers;
-  std::shuffle(labels.begin(), labels.end(), rng.engine());
+  rng.shuffle(labels);
   Generated result{MatRM<double>(n_samples, n_features),
                    Eigen::VectorXd(n_samples)};
   for (Eigen::Index row = 0; row < n_samples; ++row) {
@@ -119,17 +113,16 @@ Generated make_regression(Eigen::Index n_samples, Eigen::Index n_features,
     throw std::invalid_argument("n_features must be positive");
   require_noise(noise, "noise");
   Random rng(seed);
-  std::normal_distribution<double> distribution(0.0, 1.0);
   Eigen::VectorXd coefficients(n_features);
   for (Eigen::Index i = 0; i < n_features; ++i)
-    coefficients(i) = distribution(rng.engine());
+    coefficients(i) = rng.normal();
   Generated result{MatRM<double>(n_samples, n_features),
                    Eigen::VectorXd(n_samples)};
   for (Eigen::Index i = 0; i < result.X.size(); ++i)
-    result.X.data()[i] = distribution(rng.engine());
+    result.X.data()[i] = rng.normal();
   result.y = result.X * coefficients;
   for (Eigen::Index row = 0; row < n_samples; ++row)
-    result.y(row) += noise * distribution(rng.engine());
+    result.y(row) += noise * rng.normal();
   return result;
 }
 } // namespace kittenlearn::datasets

@@ -250,9 +250,8 @@ Array<T> Cpu<T>::random_normal(Shape shape, T stddev, Random &rng) {
   if (!std::isfinite(stddev) || stddev <= 0)
     throw std::invalid_argument("standard deviation must be positive");
   Array<T> result(shape);
-  std::normal_distribution<T> dist(0, stddev);
   for (std::size_t i = 0; i < shape.size(); ++i)
-    result.storage.data()[i] = dist(rng.engine());
+    result.storage.data()[i] = stddev * static_cast<T>(rng.normal());
   return result;
 }
 template <class T>

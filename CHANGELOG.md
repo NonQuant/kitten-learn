@@ -30,7 +30,7 @@ kitten-learn stops or warns about these mistakes; each is tested.
 - Classification splits are stratified and keep every class.
 - Labels are encoded in one place.
 - Inputs are validated at one gate.
-- Models refuse mismatched columns.
+- Models refuse mismatched columns, and splits preprocessed differently.
 - A model or step that is not fitted refuses to run.
 - The caller's data is never changed.
 - Results are reproducible from a seed.

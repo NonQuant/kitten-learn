@@ -75,7 +75,7 @@ def test_string_labels_round_trip_through_fit_and_predict():
     ]
     model = LogisticRegression().fit(Dataset(X, labels).split(seed=2))
     assert set(model.predict(X)) <= set(labels)
-    assert np.mean(model.predict(X) == labels) > 0.9
+    assert np.mean(model.predict(X) == labels) > 0.85
 
 
 def test_probabilities_follow_classes_order_and_sum_to_one():

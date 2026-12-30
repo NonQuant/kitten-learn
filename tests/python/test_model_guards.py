@@ -11,6 +11,7 @@ from kittenlearn.cluster import KMeans
 from kittenlearn.datasets import Split
 from kittenlearn.decomposition import PCA
 from kittenlearn.exceptions import (
+    DataError,
     DataLeakageError,
     FeatureMismatchError,
     FormatVersionError,
@@ -228,4 +229,35 @@ def test_raw_rows_and_the_preprocessed_split_get_the_same_predictions(make):
     np.testing.assert_array_equal(model.predict(raw.test.X), model.predict(ds.test))
     np.testing.assert_array_equal(
         model.predict_proba(raw.test.X), model.predict_proba(ds.test)
+    )
+
+
+@pytest.mark.parametrize("make", CLASSIFIERS + REGRESSORS + UNSUPERVISED)
+def test_a_failed_fit_leaves_the_model_as_it_was(make, monkeypatch):
+    def fail(**options):
+        raise RuntimeError("core failed")
+
+    ds = numeric("regression" if make in REGRESSORS else "classification")
+    fitted, new = make().fit(ds), make()
+    for model in (fitted, new):
+        monkeypatch.setattr(model, "_make_core", fail)
+        before = dict(vars(model))
+        with pytest.raises(RuntimeError, match="core failed"):
+            model.fit(ds.split().preprocess(StandardScaler()))
+        assert vars(model) == before
+
+
+def test_a_split_that_was_not_preprocessed_as_at_fit_is_stopped(tmp_path):
+    raw = numeric("classification").split(seed=1)
+    scaled = raw.preprocess(StandardScaler())
+    model = LogisticRegression().fit(scaled)
+    with pytest.raises(DataError, match="not preprocessed"):
+        model.evaluate(raw.test)
+    with pytest.raises(DataError, match="not preprocessed"):
+        LogisticRegression().fit(raw).predict(scaled.test)
+    model.save(tmp_path / "model.kl")
+    loaded = kl.load(tmp_path / "model.kl")
+    again = raw.preprocess(StandardScaler())
+    np.testing.assert_array_equal(
+        loaded.predict(again.test[:5]), model.predict(scaled.test[:5])
     )
