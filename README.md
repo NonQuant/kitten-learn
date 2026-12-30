@@ -67,7 +67,7 @@ saved model carries its preprocessing with it.
 |---|---|
 | fit a scaler or encoder on validation or test rows | raises `DataLeakageError` |
 | preprocess before splitting, or split twice | raises `SplitError` |
-| evaluate a model on the rows it trained on | raises `DataLeakageError` |
+| evaluate a model on its training split | raises `DataLeakageError` |
 | evaluate on the same test split again | warns |
 | have the same rows in train and test | warns with the count |
 | have a class too rare to appear in every split | raises `SplitError` |

@@ -20,6 +20,6 @@ if a guard loses its last test. The table names the main one.
 | G12 | Divergence is an error | `test_neural_net_divergence.py::test_an_exploding_learning_rate_raises_naming_epoch_and_batch` |
 | G13 | The task type is never guessed in ambiguous cases | `test_dataset_task.py::test_floats_with_few_values_need_an_explicit_task` |
 | G14 | Saved models are complete and safe | `test_neural_net_persistence.py::test_built_in_layers_load_and_predict_bit_identically` |
-| G15 | Evaluating on training rows is refused, and reusing the test split warns | `test_model_guards.py::test_scoring_on_the_training_rows_is_stopped` |
+| G15 | Evaluating on the training split is refused, and reusing the test split warns | `test_model_guards.py::test_scoring_on_the_training_rows_is_stopped` |
 | G16 | Missing values are explicit | `test_model_guards.py::test_allow_nan_matches_the_nan_support_table` |
 | G17 | Preprocessing travels with the model | `test_model_guards.py::test_raw_rows_and_the_preprocessed_split_get_the_same_predictions` |
