@@ -53,7 +53,9 @@ fallback_version = "0.1.0.dev0"
 # The cp312 wheel uses the stable ABI, so it is only tested again on 3.13.
 build = "cp311-* cp312-* cp313-*"
 skip = "*-musllinux_*"
-test-command = "python {project}/packaging/smoke.py"
+# A tag publishes only if every wheel passes the tests.
+test-extras = ["dev"]
+test-command = "pytest {project}/tests/python"
 
 [tool.cibuildwheel.macos.environment]
 MACOSX_DEPLOYMENT_TARGET = "10.15"
