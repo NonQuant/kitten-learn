@@ -385,7 +385,7 @@ class Model(BaseEstimator):
             ``precision``, ``recall``, ``f1``, ``roc_auc``, ``mse``, ``rmse``,
             ``mae`` and ``r2``.
         allow_train_data : bool, default=False
-            Allow evaluating on the rows the model was trained on.
+            Allow evaluating on the split the model was trained on.
 
         Returns
         -------
@@ -394,8 +394,9 @@ class Model(BaseEstimator):
         Raises
         ------
         DataLeakageError
-            If ``split`` holds the training rows and ``allow_train_data`` is
-            not set.
+            If ``split`` is the training split and ``allow_train_data`` is not
+            set. Part of it, or other data that repeats its rows, is not
+            detected.
 
         Warns
         -----

@@ -37,7 +37,9 @@ kitten-learn stops or warns about these mistakes; each is tested.
 - Diverging training is an error.
 - The task type is never guessed when it is ambiguous.
 - Saved models are complete, and loading them runs no code.
-- Evaluating on training rows is refused, and reusing the test split warns.
+- Evaluating on the training split is refused, and reusing the test split warns.
+  Part of the training split, or other data that repeats its rows, is not
+  detected.
 - Missing values must be allowed explicitly.
 - Preprocessing travels with the model.
 
