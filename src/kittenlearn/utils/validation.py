@@ -132,9 +132,8 @@ def check_is_fitted(estimator: object) -> None:
         If there is no fitted attribute.
     """
     if not any(n.endswith("_") and not n.endswith("__") for n in vars(estimator)):
-        raise NotFittedError(
-            f"{type(estimator).__name__} is not fitted yet; call fit first"
-        )
+        name = getattr(estimator, "_name", type(estimator).__name__)
+        raise NotFittedError(f"{name} is not fitted yet; call fit first")
 
 
 def _check_target(target: np.ndarray) -> None:

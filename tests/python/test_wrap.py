@@ -3,7 +3,15 @@ import pytest
 
 import kittenlearn as kl
 from kittenlearn.datasets import make_moons, make_regression
-from kittenlearn.exceptions import DataError, TaskMismatchError
+from kittenlearn.exceptions import (
+    DataError,
+    DataLeakageError,
+    FeatureMismatchError,
+    NotFittedError,
+    RepeatedTestEvaluationWarning,
+    ShapeError,
+    TaskMismatchError,
+)
 from kittenlearn.linear_model import LogisticRegression
 from kittenlearn.preprocessing import StandardScaler
 
@@ -92,3 +100,97 @@ def test_a_declared_kind_must_match_the_task():
     with pytest.raises(TaskMismatchError):
         kl.wrap(Regressor()).fit(moons())
     assert kl.wrap(Regressor()).fit(make_regression(40, seed=3)).estimator_
+
+
+class Threshold:
+    """Predicts class 1 where the first column is positive."""
+
+    def fit(self, X, y):
+        pass
+
+    def predict(self, X):
+        return (X[:, 0] > 0).astype(int)
+
+
+class Margins(Threshold):
+    def decision_function(self, X):
+        return X[:, 0]
+
+
+def test_predict_returns_the_original_labels_from_raw_rows():
+    X = np.array([[-1.0], [1.0]] * 4)
+    model = kl.wrap(Threshold()).fit(X, ["no", "yes"] * 4)
+    assert model.predict([[2.0], [-2.0]]).tolist() == ["yes", "no"]
+    assert model.score(X, ["no", "yes"] * 4) == 1
+
+
+def test_a_wrapped_model_reports_the_metrics_of_our_own():
+    ds = moons()
+    wrapped = kl.wrap(Margins()).fit(ds).evaluate(ds.val)
+    own = LogisticRegression().fit(ds).evaluate(ds.val)
+    assert wrapped.metrics == own.metrics
+    assert wrapped.rows == ("Margins",)
+    assert wrapped["roc_auc"] == kl.metrics.roc_auc_score(ds.val.y, ds.val.X[:, 0])
+
+
+def test_roc_auc_is_nan_without_scores():
+    ds = moons()
+    assert np.isnan(kl.wrap(Threshold()).fit(ds).evaluate(ds.val)["roc_auc"])
+
+
+def test_evaluating_on_the_training_rows_is_refused():
+    ds = moons()
+    with pytest.raises(DataLeakageError, match="Threshold"):
+        kl.wrap(Threshold()).fit(ds).evaluate(ds.train)
+
+
+def test_a_second_test_evaluation_warns():
+    ds = moons()
+    model = kl.wrap(Threshold()).fit(ds)
+    model.evaluate(ds.test)
+    with pytest.warns(RepeatedTestEvaluationWarning, match="Threshold"):
+        model.evaluate(ds.test)
+
+
+def test_predict_refuses_columns_in_another_order():
+    pd = pytest.importorskip("pandas")
+    frame = pd.DataFrame({"a": [-1.0, 1.0] * 4, "b": [0.0, 1.0] * 4})
+    model = kl.wrap(Threshold()).fit(frame, [0, 1] * 4)
+    with pytest.raises(FeatureMismatchError):
+        model.predict(frame[["b", "a"]])
+
+
+@pytest.mark.parametrize(
+    "output, error",
+    [
+        (lambda X: np.full(len(X), 2), DataError),
+        (lambda X: np.full(len(X), 0.5), DataError),
+        (lambda X: np.zeros((len(X), 2)), ShapeError),
+    ],
+)
+def test_output_that_is_not_one_label_per_row_is_refused(output, error):
+    class Broken(Threshold):
+        def predict(self, X):
+            return output(X)
+
+    ds = moons()
+    with pytest.raises(error):
+        kl.wrap(Broken()).fit(ds).predict(ds.val)
+
+
+def test_an_estimator_without_probabilities_says_so():
+    ds = moons()
+    with pytest.raises(TaskMismatchError, match="no predict_proba"):
+        kl.wrap(Threshold()).fit(ds).predict_proba(ds.val)
+
+
+def test_a_wrapped_model_cannot_be_saved(tmp_path):
+    model = kl.wrap(Threshold()).fit(moons())
+    with pytest.raises(TypeError, match="no pickle"):
+        model.save(tmp_path / "model.kl")
+    assert not list(tmp_path.iterdir())
+
+
+def test_an_unfitted_wrapped_model_is_named_after_its_estimator():
+    with pytest.raises(NotFittedError, match="Threshold is not fitted"):
+        kl.wrap(Threshold()).predict([[1.0]])
