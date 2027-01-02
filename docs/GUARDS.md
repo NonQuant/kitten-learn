@@ -23,3 +23,4 @@ if a guard loses its last test. The table names the main one.
 | G15 | Evaluating on the training split is refused, and reusing the test split warns | `test_model_guards.py::test_scoring_on_the_training_rows_is_stopped` |
 | G16 | Missing values are explicit | `test_model_guards.py::test_allow_nan_matches_the_nan_support_table` |
 | G17 | Preprocessing travels with the model | `test_model_guards.py::test_raw_rows_and_the_preprocessed_split_get_the_same_predictions` |
+| G18 | A model fitted elsewhere is marked, never passed off as checked | `test_compare_elsewhere.py::test_a_model_fitted_elsewhere_is_marked_as_unchecked` |

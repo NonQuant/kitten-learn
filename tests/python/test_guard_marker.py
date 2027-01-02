@@ -22,8 +22,8 @@ def test_known_guard_ids_are_accepted(pytester, arguments):
     run_guarded_test(pytester, arguments).assert_outcomes(passed=1)
 
 
-@pytest.mark.parametrize("arguments", ['"G0"', '"G18"', '"g1"', "", '"G1", "G2"'])
+@pytest.mark.parametrize("arguments", ['"G0"', '"G19"', '"g1"', "", '"G1", "G2"'])
 def test_unknown_guard_ids_stop_the_run(pytester, arguments):
     result = run_guarded_test(pytester, arguments)
     assert result.ret == pytest.ExitCode.USAGE_ERROR
-    result.stderr.fnmatch_lines(["*guard takes one id from G1 to G17*"])
+    result.stderr.fnmatch_lines(["*guard takes one id from G1 to G18*"])

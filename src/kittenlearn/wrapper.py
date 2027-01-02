@@ -2,6 +2,7 @@
 
 import copy
 import os
+import weakref
 from typing import Any, Self
 
 import numpy as np
@@ -11,6 +12,8 @@ from kittenlearn.datasets import Split
 from kittenlearn.exceptions import DataError, ShapeError, TaskMismatchError
 from kittenlearn.metrics import accuracy_score, r2_score
 from kittenlearn.utils.validation import check_is_fitted
+
+_TEST_EVALUATIONS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 class WrappedModel(Model):
@@ -111,7 +114,7 @@ class WrappedModel(Model):
             If the estimator does not return one value per row.
         """
         features = self._predict_input(X)
-        predicted = np.asarray(self.estimator_.predict(features.copy()))
+        predicted = np.asarray(self.estimator_.predict(self._rows(features)))
         if predicted.shape not in ((len(features),), (len(features), 1)):
             raise ShapeError(
                 f"{self._name}.predict returned shape {predicted.shape} for "
@@ -120,6 +123,13 @@ class WrappedModel(Model):
         predicted = predicted.reshape(-1)
         if self._estimator_type == "regressor":
             return predicted.astype(np.float32)
+        return self._to_labels(predicted)
+
+    def _rows(self, features: np.ndarray) -> Any:
+        # What the estimator is given: a copy it may freely change.
+        return features.copy()
+
+    def _to_labels(self, predicted: np.ndarray) -> np.ndarray:
         codes = predicted.astype(np.int64)
         known = (codes == predicted) & (codes >= 0) & (codes < len(self.classes_))
         if not known.all():
@@ -144,7 +154,7 @@ class WrappedModel(Model):
         ):
             raise TaskMismatchError(f"this {self._name} has no predict_proba")
         features = self._predict_input(X)
-        probabilities = np.asarray(self.estimator_.predict_proba(features.copy()))
+        probabilities = np.asarray(self.estimator_.predict_proba(self._rows(features)))
         self._check_score_shape(probabilities, (len(features), len(self.classes_)))
         return probabilities
 
@@ -173,7 +183,7 @@ class WrappedModel(Model):
         if len(self.classes_) != 2 or not hasattr(self.estimator_, "decision_function"):
             return None
         features = self._predict_input(split)
-        margins = np.asarray(self.estimator_.decision_function(features.copy()))
+        margins = np.asarray(self.estimator_.decision_function(self._rows(features)))
         self._check_score_shape(margins, (len(features),))
         return np.column_stack((-margins, margins))
 
@@ -190,6 +200,91 @@ class WrappedModel(Model):
 
     def _is_unsupervised(self) -> bool:
         return False
+
+
+class _FittedElsewhere(WrappedModel):
+    """A model someone else fitted, whose training rows are unknown.
+
+    It takes what it does not say about itself from the split it is scored on,
+    and predicts the labels it was fitted with.
+    """
+
+    def __init__(self, estimator: Any) -> None:
+        self.estimator = estimator
+
+    def adopt(self, split: Split) -> None:
+        if split.y is None:
+            raise TaskMismatchError("this split has no target to score against")
+        regression = split.y_encoded.dtype.kind == "f"
+        self._fitted_kind = "regressor" if regression else "classifier"
+        if regression:
+            task = "regression"
+        else:
+            task = "binary" if len(np.unique(split.y_encoded)) == 2 else "multiclass"
+        self._check_task(task)
+        if not regression:
+            self.classes_ = self._classes_of(split)
+        self.estimator_ = self.estimator
+        self.n_features_in_ = getattr(
+            self.estimator, "n_features_in_", split.X.shape[1]
+        )
+        self.feature_names_in_ = np.asarray(
+            getattr(self.estimator, "feature_names_in_", split.feature_names),
+            dtype=object,
+        )
+        self.preprocessing_ = split.preprocessing
+        self.fit_seconds_ = np.nan
+        self._allow_nan = True
+        self._train_fingerprint = None
+        self._test_evaluations = _test_evaluations_of(self.estimator)
+
+    def _classes_of(self, split: Split) -> np.ndarray:
+        labels = np.unique(split.y)
+        classes = np.asarray(getattr(self.estimator, "classes_", labels))
+        if not np.isin(labels, classes).all():
+            raise DataError(
+                f"{self._name} predicts the classes {classes.tolist()}, but the "
+                f"{split.name} split holds {labels.tolist()}; fit it on the "
+                "original labels, or fit it through kl.wrap"
+            )
+        return classes
+
+    def _rows(self, features: np.ndarray) -> Any:
+        # A model fitted on a DataFrame expects its column names again.
+        if not hasattr(self.estimator, "feature_names_in_"):
+            return features.copy()
+        import pandas as pd
+
+        return pd.DataFrame(features.copy(), columns=self.feature_names_in_)
+
+    def _to_labels(self, predicted: np.ndarray) -> np.ndarray:
+        known = np.isin(predicted, self.classes_)
+        if not known.all():
+            raise DataError(
+                f"{self._name}.predict returned {predicted[~known][0]!r}, which "
+                f"is not one of the classes {self.classes_.tolist()}"
+            )
+        return predicted
+
+
+def fitted_elsewhere(estimator: Any, split: Split) -> WrappedModel:
+    """Prepare a model fitted outside kitten-learn for scoring on ``split``."""
+    if not callable(getattr(estimator, "predict", None)):
+        raise TypeError(
+            f"compare takes models with predict, got {type(estimator).__name__}"
+        )
+    model = _FittedElsewhere(estimator)
+    model.adopt(split)
+    return model
+
+
+def _test_evaluations_of(estimator: Any) -> dict[str, int]:
+    # Kept here, not on the caller's object, so that a repeated look at the test
+    # rows is noticed without changing that object.
+    try:
+        return _TEST_EVALUATIONS.setdefault(estimator, {})
+    except TypeError:
+        return {}
 
 
 def wrap(estimator: Any) -> WrappedModel:

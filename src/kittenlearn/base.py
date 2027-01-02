@@ -448,15 +448,7 @@ class Model(BaseEstimator):
     def _check_evaluation_split(
         self, split: Any, allow_train_data: bool, stacklevel: int
     ) -> None:
-        if isinstance(split, Dataset):
-            raise DataError(
-                "evaluate takes one split, not a whole Dataset; pass ds.val or ds.test"
-            )
-        if not isinstance(split, Split):
-            raise TypeError(
-                f"evaluate takes a Split such as ds.val, got {type(split).__name__}; "
-                "use score(X, y) for arrays"
-            )
+        _check_is_split(split)
         if split.fingerprint == self._train_fingerprint and not allow_train_data:
             raise DataLeakageError(
                 f"{self._name} was trained on these rows, so scores on them "
@@ -570,6 +562,18 @@ def _fitted_values(value: Any) -> Any:
         return [type(value).__qualname__, _fitted_values(vars(value))]
     # NaN does not equal itself, so floats are compared as text.
     return repr(value) if isinstance(value, float) else value
+
+
+def _check_is_split(split: Any) -> None:
+    if isinstance(split, Dataset):
+        raise DataError(
+            "evaluate takes one split, not a whole Dataset; pass ds.val or ds.test"
+        )
+    if not isinstance(split, Split):
+        raise TypeError(
+            f"evaluate takes a Split such as ds.val, got {type(split).__name__}; "
+            "use score(X, y) for arrays"
+        )
 
 
 def _kind(model: Model) -> str | None:
