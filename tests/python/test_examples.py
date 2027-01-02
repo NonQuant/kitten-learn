@@ -32,7 +32,16 @@ def test_example_runs_and_stays_short(script):
         assert len(script.read_text().splitlines()) < 60
 
 
-def test_readme_quickstart_runs_as_written():
+def run_readme_example(section):
     readme = (EXAMPLES.parent / "README.md").read_text()
-    quickstart = readme.split("## Quickstart")[1].split("```python\n")[1]
-    exec(quickstart.split("```")[0], {})
+    code = readme.split(f"## {section}")[1].split("```python\n")[1]
+    exec(code.split("```")[0], {})
+
+
+def test_readme_quickstart_runs_as_written():
+    run_readme_example("Quickstart")
+
+
+def test_readme_any_model_example_runs_as_written():
+    pytest.importorskip("sklearn")
+    run_readme_example("Check any model")

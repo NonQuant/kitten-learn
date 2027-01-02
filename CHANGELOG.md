@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+- `kl.wrap` fits a model from scikit-learn, XGBoost or any library with `fit`
+  and `predict` on a `Dataset`, with the same metrics and guards as our models.
+- `compare` also takes a model that was fitted without `kl.wrap`.
+- `Report.notes`, printed below the table.
+
+### Guards
+
+- A model fitted elsewhere is marked `training rows not checked`.
+
 ## 0.1.0
 
 The first release.
