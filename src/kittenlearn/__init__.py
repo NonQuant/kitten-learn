@@ -4,6 +4,7 @@ from kittenlearn.datasets import Dataset
 from kittenlearn.metrics.compare import compare
 from kittenlearn.nn import manual_seed
 from kittenlearn.persistence import load
+from kittenlearn.wrapper import wrap
 
 __all__ = [
     "Dataset",
@@ -15,4 +16,5 @@ __all__ = [
     "nn",
     "no_grad",
     "optim",
+    "wrap",
 ]
