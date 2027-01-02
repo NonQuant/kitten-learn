@@ -246,6 +246,20 @@ class Model(BaseEstimator):
         if "fit" in vars(cls):
             cls.fit = _wrap_fit(cls.fit)
 
+    @property
+    def _name(self) -> str:
+        # What reports and messages call the model.
+        return type(self).__name__
+
+    @property
+    def _label(self) -> str:
+        # Tells apart models that share a name.
+        return repr(self)
+
+    def _class_scores(self, split: Split) -> np.ndarray | None:
+        # One column per class, for ROC AUC; None if the model cannot score.
+        return self.predict_proba(split)
+
     def _fit_input(self, X: Any, y: Any = None) -> TrainingData:
         dataset = self._as_dataset(X, y)
         self._check_task(dataset.task)
@@ -276,13 +290,13 @@ class Model(BaseEstimator):
         if isinstance(X, Split):
             raise DataError(
                 f"fit takes the Dataset, not its {X.name} split, so that the model "
-                f"keeps the preprocessing; call {type(self).__name__}().fit(ds)"
+                f"keeps the preprocessing; call {self._name}().fit(ds)"
             )
         if self._is_unsupervised():
             return Dataset(X)
         if y is None:
             raise DataError(
-                f"{type(self).__name__}.fit needs y with X, or a Dataset holding both"
+                f"{self._name}.fit needs y with X, or a Dataset holding both"
             )
         return Dataset(X, y, task=self._raw_task(y))
 
@@ -305,7 +319,7 @@ class Model(BaseEstimator):
             return
         other = "regressor" if kind == "classifier" else "classifier"
         raise TaskMismatchError(
-            f"{type(self).__name__} is a {kind} but the dataset task is {task!r}; "
+            f"{self._name} is a {kind} but the dataset task is {task!r}; "
             f"use a {other}, or build the Dataset with the right task="
         )
 
@@ -333,7 +347,7 @@ class Model(BaseEstimator):
             )
         if not self.supports_nan:
             raise NaNNotSupportedError(
-                f"{type(self).__name__} cannot handle missing values (column "
+                f"{self._name} cannot handle missing values (column "
                 f"{column!r}); fill them with SimpleImputer, or use a model that "
                 "supports them, such as a decision tree or nearest neighbours"
             )
@@ -419,7 +433,7 @@ class Model(BaseEstimator):
         self._check_evaluation_split(split, allow_train_data, stacklevel + 1)
         outputs = _Outputs(self, split)
         values = {name: scorer(outputs) for name, scorer in zip(names, scorers)}
-        return Report({type(self).__name__: values})
+        return Report({self._name: values})
 
     def _evaluation_task(self) -> str:
         if _kind(self) == "regressor":
@@ -427,25 +441,17 @@ class Model(BaseEstimator):
         if _kind(self) == "classifier":
             return "binary" if len(self.classes_) == 2 else "multiclass"
         raise TaskMismatchError(
-            f"{type(self).__name__} has no target to evaluate against; evaluate "
+            f"{self._name} has no target to evaluate against; evaluate "
             "takes classifiers and regressors"
         )
 
     def _check_evaluation_split(
         self, split: Any, allow_train_data: bool, stacklevel: int
     ) -> None:
-        if isinstance(split, Dataset):
-            raise DataError(
-                "evaluate takes one split, not a whole Dataset; pass ds.val or ds.test"
-            )
-        if not isinstance(split, Split):
-            raise TypeError(
-                f"evaluate takes a Split such as ds.val, got {type(split).__name__}; "
-                "use score(X, y) for arrays"
-            )
+        _check_is_split(split)
         if split.fingerprint == self._train_fingerprint and not allow_train_data:
             raise DataLeakageError(
-                f"{type(self).__name__} was trained on these rows, so scores on them "
+                f"{self._name} was trained on these rows, so scores on them "
                 "say nothing about new data; evaluate on ds.val or ds.test, or pass "
                 "allow_train_data=True"
             )
@@ -455,7 +461,7 @@ class Model(BaseEstimator):
         self._test_evaluations[split.fingerprint] = count
         if count > 1:
             warnings.warn(
-                f"this is evaluation {count} of {type(self).__name__} on the same "
+                f"this is evaluation {count} of {self._name} on the same "
                 "test split; choosing models by test score overfits the test set, so "
                 "compare them on ds.val and keep test for the final check",
                 RepeatedTestEvaluationWarning,
@@ -488,7 +494,7 @@ class Model(BaseEstimator):
         if _fitted_values(split.preprocessing) != _fitted_values(self.preprocessing_):
             raise DataError(
                 f"the {split.name} split was not preprocessed like the data "
-                f"{type(self).__name__} was fitted on; pass a split of the dataset "
+                f"{self._name} was fitted on; pass a split of the dataset "
                 "given to fit, or raw rows"
             )
 
@@ -510,14 +516,14 @@ class Model(BaseEstimator):
     ) -> None:
         if features.ndim != 2 or features.shape[1] != self.n_features_in_:
             raise ShapeError(
-                f"{type(self).__name__} was fitted on {self.n_features_in_} "
+                f"{self._name} was fitted on {self.n_features_in_} "
                 f"columns but X has shape {features.shape}"
             )
         expected = tuple(self.feature_names_in_)
         if named and names != expected:
             order = " in a different order" if set(names) == set(expected) else ""
             raise FeatureMismatchError(
-                f"X has columns {list(names)}{order}, but {type(self).__name__} "
+                f"X has columns {list(names)}{order}, but {self._name} "
                 f"was fitted on {list(expected)}"
             )
 
@@ -558,6 +564,18 @@ def _fitted_values(value: Any) -> Any:
     return repr(value) if isinstance(value, float) else value
 
 
+def _check_is_split(split: Any) -> None:
+    if isinstance(split, Dataset):
+        raise DataError(
+            "evaluate takes one split, not a whole Dataset; pass ds.val or ds.test"
+        )
+    if not isinstance(split, Split):
+        raise TypeError(
+            f"evaluate takes a Split such as ds.val, got {type(split).__name__}; "
+            "use score(X, y) for arrays"
+        )
+
+
 def _kind(model: Model) -> str | None:
     return getattr(model, "_estimator_type", None)
 
@@ -592,9 +610,9 @@ class _Outputs:
         return self._predicted
 
     @property
-    def probabilities(self) -> np.ndarray:
+    def probabilities(self) -> np.ndarray | None:
         if self._probabilities is None:
-            self._probabilities = self.model.predict_proba(self.split)
+            self._probabilities = self.model._class_scores(self.split)
         return self._probabilities
 
 
@@ -630,13 +648,7 @@ def _classification_scorer(name: str, binary: bool) -> Scorer:
     if name == "accuracy":
         return lambda out: accuracy_score(out.y, out.predicted)
     if name == "roc_auc":
-        if binary:
-            return lambda out: roc_auc_score(
-                out.y, out.probabilities[:, 1], labels=out.model.classes_
-            )
-        return lambda out: roc_auc_score(
-            out.y, out.probabilities, multi_class="ovr", labels=out.model.classes_
-        )
+        return lambda out: _roc_auc(out, binary)
     function = {"precision": precision_score, "recall": recall_score}.get(
         name, f1_score
     )
@@ -645,3 +657,12 @@ def _classification_scorer(name: str, binary: bool) -> Scorer:
             out.y, out.predicted, pos_label=out.model.classes_[1]
         )
     return lambda out: function(out.y, out.predicted, average="macro")
+
+
+def _roc_auc(out: _Outputs, binary: bool) -> float:
+    scores = out.probabilities
+    if scores is None:
+        return np.nan
+    if binary:
+        return roc_auc_score(out.y, scores[:, 1], labels=out.model.classes_)
+    return roc_auc_score(out.y, scores, multi_class="ovr", labels=out.model.classes_)

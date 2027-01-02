@@ -25,5 +25,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e .[dev] -Ccmake.define.KITTENLEARN_WERROR=ON
+      # Only the tests use XGBoost; on macOS it would also need libomp.
+      - if: runner.os == 'Linux'
+        run: pip install xgboost-cpu
       - run: pytest
       - run: ruff check

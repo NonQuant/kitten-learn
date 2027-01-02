@@ -14,6 +14,8 @@ class Report:
     rows : mapping of str to mapping of str to float
         Row name, usually the model, to its metric values. Every row must
         have the same metrics.
+    notes : mapping of str to str, default=None
+        Row name to a remark printed below the table.
 
     Attributes
     ----------
@@ -21,9 +23,15 @@ class Report:
         Column names.
     rows : tuple of str
         Row names.
+    notes : dict of str to str
+        The remarks, by row name.
     """
 
-    def __init__(self, rows: Mapping[str, Mapping[str, float]]) -> None:
+    def __init__(
+        self,
+        rows: Mapping[str, Mapping[str, float]],
+        notes: Mapping[str, str] | None = None,
+    ) -> None:
         if not rows:
             raise ValueError("a report needs at least one row")
         self._rows = {
@@ -38,6 +46,9 @@ class Report:
                     f"row {name!r} has metrics {list(values)}, expected "
                     f"{list(self._metrics)}"
                 )
+        self._notes = dict(notes or {})
+        for name in self._notes:
+            self._row(name)
 
     @property
     def metrics(self) -> tuple[str, ...]:
@@ -46,6 +57,10 @@ class Report:
     @property
     def rows(self) -> tuple[str, ...]:
         return tuple(self._rows)
+
+    @property
+    def notes(self) -> dict[str, str]:
+        return dict(self._notes)
 
     def __getitem__(self, key: str | tuple[str, str]) -> float | dict[str, float]:
         """Look up a metric.
@@ -71,7 +86,11 @@ class Report:
         return len(self._rows)
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, Report) and self._rows == other._rows
+        return (
+            isinstance(other, Report)
+            and self._rows == other._rows
+            and self._notes == other._notes
+        )
 
     def __repr__(self) -> str:
         header = ["", *self._metrics]
@@ -80,13 +99,15 @@ class Report:
             for name, row in self._rows.items()
         ]
         widths = [max(len(line[i]) for line in lines) for i in range(len(header))]
-        return "\n".join(
+        table = [
             "  ".join(
                 cell.ljust(width) if i == 0 else cell.rjust(width)
                 for i, (cell, width) in enumerate(zip(line, widths))
             ).rstrip()
             for line in lines
-        )
+        ]
+        notes = [f"{name}: {note}" for name, note in self._notes.items()]
+        return "\n".join(table + notes)
 
     def _row(self, name: str) -> dict[str, float]:
         if name not in self._rows:

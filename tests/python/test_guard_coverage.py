@@ -19,7 +19,7 @@ def test_every_guard_has_a_test():
 
 
 def test_a_guard_without_a_test_is_reported():
-    covered = [f'@pytest.mark.guard("G{number}")' for number in range(1, 18)]
+    covered = [f'@pytest.mark.guard("G{number}")' for number in range(1, 19)]
     covered[4] = '# @pytest.mark.guard("G5")'
     assert unproven_guards(["\n".join(covered)]) == ["G5"]
 

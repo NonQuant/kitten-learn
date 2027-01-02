@@ -3,7 +3,7 @@ import pytest
 # The documented names of each package; adding one is a deliberate change here.
 PUBLIC = {
     "kittenlearn": (
-        "Dataset Tensor __version__ compare load manual_seed nn no_grad optim"
+        "Dataset Tensor __version__ compare load manual_seed nn no_grad optim wrap"
     ),
     "kittenlearn.cluster": "KMeans",
     "kittenlearn.datasets": (

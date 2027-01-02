@@ -51,6 +51,36 @@ print(kl.load("heart.kl").predict(ds.test[:3]))
 More scripts, one per model family and one with a hand-written training loop,
 are in [examples/](https://github.com/NonQuant/kitten-learn/tree/main/examples). The heart data is synthetic.
 
+## Check any model
+
+Models from scikit-learn, XGBoost or any library with `fit` and `predict` get
+the same checks as ours. Install that library too, for example with
+`pip install 'kitten-learn[sklearn]'`.
+
+```python
+import kittenlearn as kl
+from kittenlearn.datasets import load_heart
+from kittenlearn.linear_model import LogisticRegression
+from kittenlearn.preprocessing import OneHotEncoder, SimpleImputer
+from sklearn.ensemble import RandomForestClassifier
+
+ds = load_heart().split(seed=42).preprocess(
+    SimpleImputer(strategy="median"), OneHotEncoder()
+)
+forest = kl.wrap(RandomForestClassifier(random_state=0)).fit(ds)
+mine = LogisticRegression().fit(ds)
+print(kl.compare([forest, mine], ds.val))
+```
+
+`kl.wrap` fits a copy of the model on `ds.train` and keeps the preprocessing, so
+`evaluate`, `compare` and `predict` work as they do for our models. Class labels
+reach the wrapped model as `0 .. n_classes - 1`.
+
+A model you fitted yourself can go into `compare` as it is. It is scored on the
+split's preprocessed rows, and the report says `training rows not checked`,
+because nothing is known about what it was trained on. A wrapped model can't be
+saved with `save`, since kitten-learn files never hold pickle.
+
 ## The dataset comes first
 
 A `Dataset` holds the features and the target, is split once, and fits its
@@ -68,6 +98,7 @@ saved model carries its preprocessing with it.
 | fit a scaler or encoder on validation or test rows | raises `DataLeakageError` |
 | preprocess before splitting, or split twice | raises `SplitError` |
 | evaluate a model on its training split | raises `DataLeakageError` |
+| compare a model you fitted elsewhere | notes that its training rows were not checked |
 | evaluate on the same test split again | warns |
 | have the same rows in train and test | warns with the count |
 | have a class too rare to appear in every split | raises `SplitError` |
