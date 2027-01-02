@@ -251,6 +251,11 @@ class Model(BaseEstimator):
         # What reports and messages call the model.
         return type(self).__name__
 
+    @property
+    def _label(self) -> str:
+        # Tells apart models that share a name.
+        return repr(self)
+
     def _class_scores(self, split: Split) -> np.ndarray | None:
         # One column per class, for ROC AUC; None if the model cannot score.
         return self.predict_proba(split)

@@ -194,3 +194,28 @@ def test_a_wrapped_model_cannot_be_saved(tmp_path):
 def test_an_unfitted_wrapped_model_is_named_after_its_estimator():
     with pytest.raises(NotFittedError, match="Threshold is not fitted"):
         kl.wrap(Threshold()).predict([[1.0]])
+
+
+def test_compare_takes_our_models_and_wrapped_ones_together():
+    ds = moons()
+    models = [kl.wrap(Margins()).fit(ds), LogisticRegression().fit(ds)]
+    report = kl.compare(models, ds.val)
+    assert report.rows == ("Margins", "LogisticRegression")
+    assert all(seconds > 0 for seconds in report["fit_seconds"].values())
+
+
+def test_a_wrapped_model_sharing_a_name_is_told_apart_by_its_library():
+    class Namesake(Threshold):
+        def __repr__(self):
+            return "LogisticRegression(\n    C=2)"
+
+    Namesake.__name__ = "LogisticRegression"
+    ds = moons()
+    models = [
+        LogisticRegression().fit(ds),
+        kl.wrap(Namesake()).fit(ds),
+    ]
+    assert kl.compare(models, ds.val).rows == (
+        "LogisticRegression()",
+        "test_wrap.LogisticRegression( C=2)",
+    )

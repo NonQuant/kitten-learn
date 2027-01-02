@@ -20,7 +20,7 @@ def compare(
     Parameters
     ----------
     models : sequence of fitted models
-        All classifiers or all regressors.
+        All classifiers or all regressors, our own and wrapped ones alike.
     split : Split
         Usually ``ds.val``; keep ``ds.test`` for the final check.
     metrics : sequence of str, default=None
@@ -51,9 +51,9 @@ def _check_same_kind(models: Sequence[Any]) -> None:
 
 
 def _row_names(models: Sequence[Model]) -> list[str]:
-    names = [type(model).__name__ for model in models]
+    names = [model._name for model in models]
     counts = Counter(names)
-    names = [repr(m) if counts[n] > 1 else n for n, m in zip(names, models)]
+    names = [m._label if counts[n] > 1 else n for n, m in zip(names, models)]
     seen: Counter[str] = Counter()
     unique = []
     for name in names:

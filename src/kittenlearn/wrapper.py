@@ -54,6 +54,12 @@ class WrappedModel(Model):
     def _name(self) -> str:
         return type(self.estimator).__name__
 
+    @property
+    def _label(self) -> str:
+        library = type(self.estimator).__module__.split(".")[0]
+        # A scikit-learn pipeline spreads its repr over several lines.
+        return f"{library}.{' '.join(repr(self.estimator).split())}"
+
     def clone(self) -> Self:
         return type(self)(_unfitted_copy(self.estimator))
 
